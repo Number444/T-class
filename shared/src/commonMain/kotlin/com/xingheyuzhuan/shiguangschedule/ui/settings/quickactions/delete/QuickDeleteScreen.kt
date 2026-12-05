@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,8 +39,12 @@ import androidx.compose.material3.rememberDateRangePickerState
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -401,34 +406,50 @@ fun DateRangePickerModal(
 ) {
     val state = rememberDateRangePickerState()
 
-    DatePickerDialog(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val start = state.selectedStartDateMillis?.toLocalDate()
-                    val end = state.selectedEndDateMillis?.toLocalDate()
-                    if (start != null && end != null) {
-                        onConfirm(start, end)
-                    }
-                },
-                enabled = state.selectedEndDateMillis != null
-            ) { Text(stringResource(Res.string.action_confirm)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
-        }
+        title = stringResource(Res.string.action_select_date_range),
     ) {
-        DateRangePicker(
-            state = state,
-            modifier = Modifier.weight(1f),
-            title = {
-                Text(
-                    modifier = Modifier.padding(16.dp),
-                    text = stringResource(Res.string.action_select_date_range)
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+        ) {
+            DateRangePicker(
+                state = state,
+                title = null,
+                colors = miuixGlassDatePickerColors(),
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassDialogButton(
+                    onClick = onDismiss,
+                    role = GlassDialogButtonRole.Normal,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(stringResource(Res.string.action_cancel))
+                }
+                GlassDialogButton(
+                    onClick = {
+                        val start = state.selectedStartDateMillis?.toLocalDate()
+                        val end = state.selectedEndDateMillis?.toLocalDate()
+                        if (start != null && end != null) {
+                            onConfirm(start, end)
+                        }
+                    },
+                    enabled = state.selectedEndDateMillis != null,
+                    role = GlassDialogButtonRole.Primary,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(stringResource(Res.string.action_confirm))
+                }
             }
-        )
+        }
     }
 }
 

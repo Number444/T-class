@@ -5,14 +5,17 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -46,12 +51,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.xingheyuzhuan.shiguangschedule.Destination
@@ -73,6 +81,13 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.rememberSchedul
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -257,20 +272,32 @@ private fun WeeklyScheduleContentLoaded(
         onDispose { NavigationBarController.requestHidden(false) }
     }
 
+    val scheduleSurfaceColor = MiuixTheme.colorScheme.surface
+    val scheduleBackdrop = rememberLayerBackdrop {
+        drawRect(scheduleSurfaceColor)
+        drawContent()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { availableHeightPx = it.height }
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MiuixTheme.colorScheme.surface) {}
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(scheduleBackdrop)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = scheduleSurfaceColor) {}
 
-        uiState.wallpaperPath?.let { path ->
-            AsyncImage(
-                model = path,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
+            uiState.wallpaperPath?.let { path ->
+                AsyncImage(
+                    model = path,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
         }
 
         Scaffold(
@@ -284,9 +311,20 @@ private fun WeeklyScheduleContentLoaded(
             topBar = {
                 CenterAlignedTopAppBar(
                     title = {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
+                                .height(40.dp)
+                                .glassPanel(
+                                    backdrop = scheduleBackdrop,
+                                    shape = GlassShape(20.dp),
+                                    material = GlassTopAppBarDefaults.buttonMaterial(),
+                                    stroke = GlassTopAppBarDefaults.buttonStroke(),
+                                    shadow = GlassShadows.Regular,
+                                    shading = false,
+                                )
+                                .clip(CircleShape)
                                 .clickable {
                                     if (!uiState.isSemesterSet || uiState.semesterStartDate == null) {
                                         onNavigate(Destination.Settings)
@@ -294,29 +332,33 @@ private fun WeeklyScheduleContentLoaded(
                                         showWeekSelector = true
                                     }
                                 }
-                                .padding(vertical = 4.dp)
+                                .padding(start = 18.dp, end = 12.dp)
                         ) {
                             Text(
                                 text = displayTitle,
-                                style = MaterialTheme.typography.titleLarge,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = titleTextColor
                             )
                             Icon(
                                 imageVector = vectorResource(Res.drawable.arrow_drop_down_24px),
                                 contentDescription = null,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .offset(y = (-4).dp),
+                                modifier = Modifier.size(18.dp),
                                 tint = customSubTextColor
                             )
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showTableSwitcher = true }) {
+                        GlassIconButton(
+                            onClick = { showTableSwitcher = true },
+                            backdrop = scheduleBackdrop,
+                            modifier = Modifier.padding(end = 10.dp),
+                        ) {
                             Icon(
                                 imageVector = vectorResource(Res.drawable.swap_horiz_24px),
                                 contentDescription = stringResource(Res.string.action_select_table),
-                                tint = customTextColor
+                                tint = customTextColor,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     },

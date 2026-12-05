@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DatePickerColors
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -226,3 +229,30 @@ fun MiuixTextField(
         }
     }
 }
+
+/**
+ * 透明底色的 Material 3 DatePicker / DateRangePicker 配色方案，
+ * 供嵌套在 [MiuixGlassDialog] / [MiuixGlassBottomSheet] 中时完整透出底层 AGSL 柔光玻璃。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun miuixGlassDatePickerColors(): DatePickerColors = DatePickerDefaults.colors(
+    containerColor = Color.Transparent,
+    titleContentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    headlineContentColor = MiuixTheme.colorScheme.onBackground,
+    weekdayContentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    subheadContentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    navigationContentColor = MiuixTheme.colorScheme.onBackground,
+    yearContentColor = MiuixTheme.colorScheme.onBackground,
+    currentYearContentColor = MiuixTheme.colorScheme.primary,
+    selectedYearContentColor = MiuixTheme.colorScheme.onPrimary,
+    selectedYearContainerColor = MiuixTheme.colorScheme.primary,
+    dayContentColor = MiuixTheme.colorScheme.onBackground,
+    selectedDayContentColor = MiuixTheme.colorScheme.onPrimary,
+    selectedDayContainerColor = MiuixTheme.colorScheme.primary,
+    todayContentColor = MiuixTheme.colorScheme.primary,
+    todayDateBorderColor = MiuixTheme.colorScheme.primary,
+    dayInSelectionRangeContainerColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+    dayInSelectionRangeContentColor = MiuixTheme.colorScheme.onBackground,
+    dividerColor = MiuixTheme.colorScheme.dividerLine,
+)

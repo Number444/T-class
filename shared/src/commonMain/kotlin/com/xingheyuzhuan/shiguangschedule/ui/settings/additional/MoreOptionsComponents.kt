@@ -40,7 +40,7 @@ import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.a11y_app_icon
 import shiguangschedule.shared.generated.resources.build_24px
 import shiguangschedule.shared.generated.resources.developer_mode_24px
-import shiguangschedule.shared.generated.resources.ic_launcher
+import shiguangschedule.shared.generated.resources.ic_t_schedule_icon
 import shiguangschedule.shared.generated.resources.item_developer_options
 
 /**
@@ -58,7 +58,6 @@ fun DynamicAppIconHeader(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(24.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -72,10 +71,10 @@ fun DynamicAppIconHeader(
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(Res.drawable.ic_launcher),
+                painter = painterResource(Res.drawable.ic_t_schedule_icon),
                 contentDescription = stringResource(Res.string.a11y_app_icon),
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
         }
 

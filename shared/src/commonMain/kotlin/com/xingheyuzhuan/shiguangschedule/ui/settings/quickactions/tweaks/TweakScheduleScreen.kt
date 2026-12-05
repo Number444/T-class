@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -303,29 +304,22 @@ fun TweakScheduleScreen(
             }
         )
 
-        DatePickerDialog(
+        MiuixGlassDialog(
             onDismissRequest = { showFromDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { selectedMillis ->
-                            viewModel.onFromDateSelected(selectedMillis.toLocalDate())
-                        }
-                        showFromDatePicker = false
-                    }
-                ) {
-                    Text(stringResource(Res.string.action_confirm))
+            confirmText = stringResource(Res.string.action_confirm),
+            onConfirm = {
+                datePickerState.selectedDateMillis?.let { selectedMillis ->
+                    viewModel.onFromDateSelected(selectedMillis.toLocalDate())
                 }
+                showFromDatePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showFromDatePicker = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            }
+            dismissText = stringResource(Res.string.action_cancel),
+            onDismissButtonClick = { showFromDatePicker = false },
         ) {
             DatePicker(
                 state = datePickerState,
-                showModeToggle = false
+                showModeToggle = false,
+                colors = miuixGlassDatePickerColors(),
             )
         }
     }
@@ -355,29 +349,22 @@ fun TweakScheduleScreen(
             }
         )
 
-        DatePickerDialog(
+        MiuixGlassDialog(
             onDismissRequest = { showToDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { selectedMillis ->
-                            viewModel.onToDateSelected(selectedMillis.toLocalDate())
-                        }
-                        showToDatePicker = false
-                    }
-                ) {
-                    Text(stringResource(Res.string.action_confirm))
+            confirmText = stringResource(Res.string.action_confirm),
+            onConfirm = {
+                datePickerState.selectedDateMillis?.let { selectedMillis ->
+                    viewModel.onToDateSelected(selectedMillis.toLocalDate())
                 }
+                showToDatePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showToDatePicker = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            }
+            dismissText = stringResource(Res.string.action_cancel),
+            onDismissButtonClick = { showToDatePicker = false },
         ) {
             DatePicker(
                 state = datePickerState,
-                showModeToggle = false
+                showModeToggle = false,
+                colors = miuixGlassDatePickerColors(),
             )
         }
     }

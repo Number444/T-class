@@ -16,13 +16,14 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import com.xingheyuzhuan.shiguangschedule.ui.components.LocalPageBackdrop
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -30,6 +31,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -128,10 +130,11 @@ fun SettingsScreen(
         drawContent()
     }
 
-    MiuixScaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = surfaceColor,
-        topBar = {
+    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        MiuixScaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = surfaceColor,
+            topBar = {
             GlassTopAppBar(
                 title = stringResource(Res.string.title_schedule_settings),
                 expandable = true,
@@ -218,30 +221,26 @@ fun SettingsScreen(
                     }
                 )
 
-                DatePickerDialog(
+                MiuixGlassDialog(
                     onDismissRequest = { showDatePickerModal = false },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            datePickerState.selectedDateMillis?.let { viewModel.onSemesterStartDateSelected(it) }
-                            showDatePickerModal = false
-                        }) {
-                            Text(stringResource(Res.string.action_confirm))
-                        }
+                    confirmText = stringResource(Res.string.action_confirm),
+                    onConfirm = {
+                        datePickerState.selectedDateMillis?.let { viewModel.onSemesterStartDateSelected(it) }
+                        showDatePickerModal = false
                     },
-                    dismissButton = {
-                        TextButton(onClick = { showDatePickerModal = false }) {
-                            Text(stringResource(Res.string.action_cancel))
-                        }
-                    }
+                    dismissText = stringResource(Res.string.action_cancel),
+                    onDismissButtonClick = { showDatePickerModal = false },
                 ) {
                     DatePicker(
                         state = datePickerState,
-                        showModeToggle = false
+                        showModeToggle = false,
+                        colors = miuixGlassDatePickerColors(),
                     )
                 }
             }
 
         }
+    }
     }
 }
 

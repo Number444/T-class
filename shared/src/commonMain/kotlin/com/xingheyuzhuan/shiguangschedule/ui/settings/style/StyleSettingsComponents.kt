@@ -36,11 +36,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +58,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.xingheyuzhuan.shiguangschedule.Destination
 import com.xingheyuzhuan.shiguangschedule.data.di.TargetPlatform
@@ -158,125 +163,191 @@ fun SettingsListContent(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        OutlinedButton(
-            onClick = { showResetDialog = true },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+        // OS4 风格重置操作卡片
+        MiuixCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { showResetDialog = true },
+            cornerRadius = 16.dp,
+            colors = MiuixCardDefaults.defaultColors(
+                color = Color(0xFFE53935).copy(alpha = 0.12f)
+            ),
         ) {
-            Text(stringResource(Res.string.action_reset_style))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(Res.string.action_reset_style),
+                    color = Color(0xFFE53935),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
         // 仅在移动平台显示小组件样式设置入口
         if (isPlatformSupported(TargetPlatform.mobile)) {
-            // 其他样式分类
-            Text(
-                text = stringResource(Res.string.style_category_other),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Os4StyleSection(title = stringResource(Res.string.style_category_other)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onNavigate(Destination.WidgetStyleSettings) }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(Res.string.title_widget_style),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
 
-            // 小组件样式设置跳转入口
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onNavigate(Destination.WidgetStyleSettings) }
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(Res.string.title_widget_style),
-                    style = MaterialTheme.typography.bodyMedium
+        Os4StyleSection(title = stringResource(Res.string.style_category_interface)) {
+            WallpaperItem(
+                wallpaperPath = wallpaperPath,
+                onClick = onWallpaperClick,
+                onLongClick = { viewModel.removeWallpaper(isPreviewDark) }
+            )
+            Os4StyleDivider()
+            StyleSwitchItem(
+                label = stringResource(Res.string.label_schedule_mode_24h),
+                checked = currentStyle.scheduleMode == ScheduleModeProto.TIME_24H_MODE
+            ) { isChecked ->
+                val targetMode = if (isChecked) {
+                    ScheduleModeProto.TIME_24H_MODE
+                } else {
+                    ScheduleModeProto.SECTION_MODE
+                }
+                viewModel.updateScheduleMode(targetMode)
+            }
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_hide_section_time), currentStyle.hideSectionTime) { viewModel.updateHideSectionTime(it) }
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_hide_date_under_day), currentStyle.hideDateUnderDay) { viewModel.updateHideDateUnderDay(it) }
+            Os4StyleDivider()
+            StyleSwitchItem(label = stringResource(Res.string.label_hide_grid_lines), checked = currentStyle.hideGridLines) { viewModel.updateHideGridLines(it) }
+            Os4StyleDivider()
+            ColorPickerItem(
+                label = stringResource(Res.string.label_page_text_color),
+                currentColor = currentStyle.pageTextColor,
+                onColorChanged = { viewModel.updatePageTextColor(it) },
+                onReset = { viewModel.updatePageTextColor(null) }
+            )
+        }
+
+        Os4StyleSection(title = stringResource(Res.string.style_category_grid_size)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SliderWithInputField(stringResource(Res.string.label_section_height), currentStyle.sectionHeight.value, 40f..120f) { viewModel.updateSectionHeight(it) }
+                SliderWithInputField(stringResource(Res.string.label_time_column_width), currentStyle.timeColumnWidth.value, 20f..80f) { viewModel.updateTimeColumnWidth(it) }
+                SliderWithInputField(stringResource(Res.string.label_day_header_height), currentStyle.dayHeaderHeight.value, 30f..80f) { viewModel.updateDayHeaderHeight(it) }
+            }
+        }
+
+        Os4StyleSection(title = stringResource(Res.string.style_category_course_block)) {
+            ColorPickerItem(
+                label = stringResource(Res.string.label_course_text_color),
+                currentColor = currentStyle.courseTextColor,
+                onColorChanged = { viewModel.updateCourseTextColor(it) },
+                onReset = { viewModel.updateCourseTextColor(null) }
+            )
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_show_start_time), currentStyle.showStartTime) { viewModel.updateShowStartTime(it) }
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_hide_location), currentStyle.hideLocation) { viewModel.updateHideLocation(it) }
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_hide_teacher), currentStyle.hideTeacher) { viewModel.updateHideTeacher(it) }
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_remove_location_at), currentStyle.removeLocationAt) { viewModel.updateRemoveLocationAt(it) }
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_text_align_center_h), currentStyle.textAlignCenterHorizontal) { viewModel.updateTextAlignCenterHorizontal(it) }
+            Os4StyleDivider()
+            StyleSwitchItem(stringResource(Res.string.label_text_align_center_v), currentStyle.textAlignCenterVertical) { viewModel.updateTextAlignCenterVertical(it) }
+            Os4StyleDivider()
+            Spacer(modifier = Modifier.height(8.dp))
+            BorderTypeSelector(currentStyle.borderType) { viewModel.updateBorderType(it) }
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SliderWithInputField(stringResource(Res.string.label_font_scale), currentStyle.fontScale, 0.5f..2.0f, 0.1f) { viewModel.updateCourseBlockFontScale(it) }
+                SliderWithInputField(stringResource(Res.string.label_corner_radius), currentStyle.courseBlockCornerRadius.value, 0f..24f, 1f) { viewModel.updateCornerRadius(it) }
+                SliderWithInputField(stringResource(Res.string.label_inner_padding), currentStyle.courseBlockInnerPadding.value, 0f..12f, 1f) { viewModel.updateInnerPadding(it) }
+                SliderWithInputField(stringResource(Res.string.label_outer_padding), currentStyle.courseBlockOuterPadding.value, 0f..8f, 1f) { viewModel.updateOuterPadding(it) }
+                SliderWithInputField(stringResource(Res.string.label_opacity), currentStyle.courseBlockAlpha, 0.1f..1f, 0.05f) { viewModel.updateAlpha(it) }
+            }
+        }
+
+        Os4StyleSection(title = stringResource(Res.string.style_category_color_scheme)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ColorSchemeSection(
+                    title = stringResource(Res.string.title_light_color_pool),
+                    bgColor = lightColorScheme().surfaceContainerLow,
+                    isDarkSection = false,
+                    colors = currentStyle.courseColorMaps.map { it.light },
+                    onEditColor = { onPick(false, it) }
+                )
+
+                ColorSchemeSection(
+                    title = stringResource(Res.string.title_dark_color_pool),
+                    bgColor = darkColorScheme().surfaceContainerLow,
+                    isDarkSection = true,
+                    colors = currentStyle.courseColorMaps.map { it.dark },
+                    onEditColor = { onPick(true, it) }
                 )
             }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         }
-
-        Text(stringResource(Res.string.style_category_interface), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        WallpaperItem(
-            wallpaperPath = wallpaperPath,
-            onClick = onWallpaperClick,
-            onLongClick = { viewModel.removeWallpaper(isPreviewDark) }
-        )
-        StyleSwitchItem(
-            label = stringResource(Res.string.label_schedule_mode_24h),
-            checked = currentStyle.scheduleMode == ScheduleModeProto.TIME_24H_MODE
-        ) { isChecked ->
-            val targetMode = if (isChecked) {
-                ScheduleModeProto.TIME_24H_MODE
-            } else {
-                ScheduleModeProto.SECTION_MODE
-            }
-            viewModel.updateScheduleMode(targetMode)
-        }
-        StyleSwitchItem(stringResource(Res.string.label_hide_section_time), currentStyle.hideSectionTime) { viewModel.updateHideSectionTime(it) }
-        StyleSwitchItem(stringResource(Res.string.label_hide_date_under_day), currentStyle.hideDateUnderDay) { viewModel.updateHideDateUnderDay(it) }
-        StyleSwitchItem(label = stringResource(Res.string.label_hide_grid_lines), checked = currentStyle.hideGridLines) { viewModel.updateHideGridLines(it) }
-        ColorPickerItem(
-            label = stringResource(Res.string.label_page_text_color),
-            currentColor = currentStyle.pageTextColor,
-            onColorChanged = { viewModel.updatePageTextColor(it) },
-            onReset = { viewModel.updatePageTextColor(null) }
-        )
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-        Text(stringResource(Res.string.style_category_grid_size), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        SliderWithInputField(stringResource(Res.string.label_section_height), currentStyle.sectionHeight.value, 40f..120f) { viewModel.updateSectionHeight(it) }
-        SliderWithInputField(stringResource(Res.string.label_time_column_width), currentStyle.timeColumnWidth.value, 20f..80f) { viewModel.updateTimeColumnWidth(it) }
-        SliderWithInputField(stringResource(Res.string.label_day_header_height), currentStyle.dayHeaderHeight.value, 30f..80f) { viewModel.updateDayHeaderHeight(it) }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-        Text(stringResource(Res.string.style_category_course_block), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        ColorPickerItem(
-            label = stringResource(Res.string.label_course_text_color),
-            currentColor = currentStyle.courseTextColor,
-            onColorChanged = { viewModel.updateCourseTextColor(it) },
-            onReset = { viewModel.updateCourseTextColor(null) }
-        )
-        StyleSwitchItem(stringResource(Res.string.label_show_start_time), currentStyle.showStartTime) { viewModel.updateShowStartTime(it) }
-        StyleSwitchItem(stringResource(Res.string.label_hide_location), currentStyle.hideLocation) { viewModel.updateHideLocation(it) }
-        StyleSwitchItem(stringResource(Res.string.label_hide_teacher), currentStyle.hideTeacher) { viewModel.updateHideTeacher(it) }
-        StyleSwitchItem(stringResource(Res.string.label_remove_location_at), currentStyle.removeLocationAt) { viewModel.updateRemoveLocationAt(it) }
-        StyleSwitchItem(stringResource(Res.string.label_text_align_center_h), currentStyle.textAlignCenterHorizontal) { viewModel.updateTextAlignCenterHorizontal(it) }
-        StyleSwitchItem(stringResource(Res.string.label_text_align_center_v), currentStyle.textAlignCenterVertical) { viewModel.updateTextAlignCenterVertical(it) }
-        BorderTypeSelector(currentStyle.borderType) { viewModel.updateBorderType(it) }
-
-        SliderWithInputField(stringResource(Res.string.label_font_scale), currentStyle.fontScale, 0.5f..2.0f, 0.1f) { viewModel.updateCourseBlockFontScale(it) }
-        SliderWithInputField(stringResource(Res.string.label_corner_radius), currentStyle.courseBlockCornerRadius.value, 0f..24f, 1f) { viewModel.updateCornerRadius(it) }
-        SliderWithInputField(stringResource(Res.string.label_inner_padding), currentStyle.courseBlockInnerPadding.value, 0f..12f, 1f) { viewModel.updateInnerPadding(it) }
-        SliderWithInputField(stringResource(Res.string.label_outer_padding), currentStyle.courseBlockOuterPadding.value, 0f..8f, 1f) { viewModel.updateOuterPadding(it) }
-        SliderWithInputField(stringResource(Res.string.label_opacity), currentStyle.courseBlockAlpha, 0.1f..1f, 0.05f) { viewModel.updateAlpha(it) }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-        Text(stringResource(Res.string.style_category_color_scheme), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-
-        ColorSchemeSection(
-            title = stringResource(Res.string.title_light_color_pool),
-            bgColor = lightColorScheme().surfaceContainerLow,
-            isDarkSection = false,
-            colors = currentStyle.courseColorMaps.map { it.light },
-            onEditColor = { onPick(false, it) }
-        )
-
-        ColorSchemeSection(
-            title = stringResource(Res.string.title_dark_color_pool),
-            bgColor = darkColorScheme().surfaceContainerLow,
-            isDarkSection = true,
-            colors = currentStyle.courseColorMaps.map { it.dark },
-            onEditColor = { onPick(true, it) }
-        )
     }
+}
+
+@Composable
+private fun Os4StyleSection(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
+        )
+        MiuixCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 18.dp,
+            colors = MiuixCardDefaults.defaultColors(
+                color = MiuixTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun Os4StyleDivider() {
+    HorizontalDivider(
+        color = MiuixTheme.colorScheme.dividerLine,
+        thickness = 0.5.dp,
+    )
 }
 
 @Composable
@@ -291,28 +362,20 @@ fun BorderTypeSelector(
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(Res.string.label_border_type), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            types.forEach { (type, label) ->
-                val isSelected = currentType == type
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { onTypeChange(type) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+        Text(
+            text = stringResource(Res.string.label_border_type),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        val tabs = types.map { it.second }
+        val selectedIndex = types.indexOfFirst { it.first == currentType }.coerceAtLeast(0)
+        MiuixTabRow(
+            tabs = tabs,
+            selectedTabIndex = selectedIndex,
+            onTabSelected = { idx -> types.getOrNull(idx)?.first?.let(onTypeChange) },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

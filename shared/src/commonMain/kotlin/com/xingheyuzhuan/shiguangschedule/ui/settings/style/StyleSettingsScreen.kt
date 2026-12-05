@@ -17,12 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -97,7 +96,7 @@ fun StyleSettingsScreen(
     var showCropper by remember { mutableStateOf(false) }
 
     val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val cardContainerColor = CardDefaults.cardColors().containerColor
+    val sheetSurfaceColor = MiuixTheme.colorScheme.surface
 
     // 图片选择与裁剪管理器
     val fileManager = rememberFileManager(
@@ -220,9 +219,10 @@ fun StyleSettingsScreen(
             if (isLandscape) {
                 Row(modifier = contentModifier) {
                     previewContent(Modifier.fillMaxHeight().weight(0.4f))
-                    Card(
+                    Surface(
                         modifier = Modifier.fillMaxHeight().weight(0.6f),
-                        shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+                        shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+                        color = sheetSurfaceColor,
                     ) {
                         SettingsListContent(
                             currentStyle = currentStyle,
@@ -241,7 +241,7 @@ fun StyleSettingsScreen(
             } else {
                 Column(modifier = contentModifier) {
                     previewContent(Modifier.fillMaxWidth().weight(0.45f))
-                    Card(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(0.55f)
@@ -250,13 +250,14 @@ fun StyleSettingsScreen(
                                 val navBarPx = navigationBarHeight.toPx()
                                 if (navBarPx > 0) {
                                     drawRect(
-                                        color = cardContainerColor,
+                                        color = sheetSurfaceColor,
                                         topLeft = Offset(0f, size.height),
                                         size = Size(size.width, navBarPx)
                                     )
                                 }
                             },
-                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                        color = sheetSurfaceColor,
                     ) {
                         SettingsListContent(
                             currentStyle = currentStyle,

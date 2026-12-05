@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,10 +29,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -430,42 +436,54 @@ private fun RuleEditCard(
     }
 
     if (showDatePicker) {
-        DatePickerDialog(
+        MiuixGlassBottomSheet(
             onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val startMillis = dateRangePickerState.selectedStartDateMillis
-                        val endMillis = dateRangePickerState.selectedEndDateMillis
-                        if (startMillis != null && endMillis != null) {
-                            val startDateStr = formatMillisToDateStr(startMillis)
-                            val endDateStr = formatMillisToDateStr(endMillis)
-                            onUpdate(rule.copy(startDate = startDateStr, endDate = endDateStr))
-                        }
-                        showDatePicker = false
-                    },
-                    enabled = dateRangePickerState.selectedStartDateMillis != null &&
-                            dateRangePickerState.selectedEndDateMillis != null
+            title = stringResource(Res.string.dialog_title_select_effective_date_range),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+            ) {
+                DateRangePicker(
+                    state = dateRangePickerState,
+                    title = null,
+                    colors = miuixGlassDatePickerColors(),
+                    modifier = Modifier.weight(1f)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(Res.string.action_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(Res.string.action_cancel))
+                    GlassDialogButton(
+                        onClick = { showDatePicker = false },
+                        role = GlassDialogButtonRole.Normal,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        MiuixText(stringResource(Res.string.action_cancel))
+                    }
+                    GlassDialogButton(
+                        onClick = {
+                            val startMillis = dateRangePickerState.selectedStartDateMillis
+                            val endMillis = dateRangePickerState.selectedEndDateMillis
+                            if (startMillis != null && endMillis != null) {
+                                val startDateStr = formatMillisToDateStr(startMillis)
+                                val endDateStr = formatMillisToDateStr(endMillis)
+                                onUpdate(rule.copy(startDate = startDateStr, endDate = endDateStr))
+                            }
+                            showDatePicker = false
+                        },
+                        enabled = dateRangePickerState.selectedStartDateMillis != null &&
+                                dateRangePickerState.selectedEndDateMillis != null,
+                        role = GlassDialogButtonRole.Primary,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        MiuixText(stringResource(Res.string.action_confirm))
+                    }
                 }
             }
-        ) {
-            DateRangePicker(
-                state = dateRangePickerState,
-                title = {
-                    Text(
-                        text = stringResource(Res.string.dialog_title_select_effective_date_range),
-                        modifier = Modifier.padding(start = 24.dp, top = 16.dp)
-                    )
-                },
-                modifier = Modifier.weight(1f)
-            )
         }
     }
 }

@@ -38,12 +38,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -385,37 +390,24 @@ private fun HolidayEditDialog(
         }
     }
 
-    // 日期范围选择器弹窗
+    // 日期范围选择器弹窗（AGSL 柔光玻璃底栏）
     if (showDateRangePicker) {
         val pickerState = rememberDateRangePickerState()
-        DatePickerDialog(
+        MiuixGlassBottomSheet(
             onDismissRequest = { showDateRangePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    // 解析选中的日期范围并批量加入已选列表
-                    val startMillis = pickerState.selectedStartDateMillis
-                    val endMillis = pickerState.selectedEndDateMillis ?: startMillis
-                    if (startMillis != null && endMillis != null) {
-                        val startDate = Instant.fromEpochMilliseconds(startMillis).toLocalDateTime(TimeZone.UTC).date
-                        val endDate = Instant.fromEpochMilliseconds(endMillis).toLocalDateTime(TimeZone.UTC).date
-                        var curr = startDate
-                        while (curr <= endDate) {
-                            if (!selectedDates.contains(curr)) selectedDates.add(curr)
-                            curr = LocalDate.fromEpochDays(curr.toEpochDays() + 1)
-                        }
-                    }
-                    showDateRangePicker = false
-                }) { Text(stringResource(Res.string.action_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDateRangePicker = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            }
+            title = stringResource(Res.string.holiday_picker_title),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+            ) {
                 // 已选日期预览及快速清空区
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -434,10 +426,10 @@ private fun HolidayEditDialog(
                         DateChipFlow(dates = selectedDates, onRemove = { selectedDates.remove(it) }, maxHeight = 90.dp)
                     }
                 }
-                // 原生日期范围选择组件
+                // 透明底色日期范围选择组件
                 DateRangePicker(
                     state = pickerState,
-                    title = { Text(stringResource(Res.string.holiday_picker_title), modifier = Modifier.padding(16.dp)) },
+                    title = null,
                     headline = {
                         val text = when {
                             pickerState.selectedStartDateMillis != null && pickerState.selectedEndDateMillis != null ->
@@ -447,10 +439,45 @@ private fun HolidayEditDialog(
                             else ->
                                 stringResource(Res.string.holiday_picker_hint_select_start)
                         }
-                        Text(text, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.labelMedium)
+                        Text(text, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.labelMedium)
                     },
+                    colors = miuixGlassDatePickerColors(),
                     modifier = Modifier.weight(1f)
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassDialogButton(
+                        onClick = { showDateRangePicker = false },
+                        role = GlassDialogButtonRole.Normal,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        MiuixText(stringResource(Res.string.action_cancel))
+                    }
+                    GlassDialogButton(
+                        onClick = {
+                            val startMillis = pickerState.selectedStartDateMillis
+                            val endMillis = pickerState.selectedEndDateMillis ?: startMillis
+                            if (startMillis != null && endMillis != null) {
+                                val startDate = Instant.fromEpochMilliseconds(startMillis).toLocalDateTime(TimeZone.UTC).date
+                                val endDate = Instant.fromEpochMilliseconds(endMillis).toLocalDateTime(TimeZone.UTC).date
+                                var curr = startDate
+                                while (curr <= endDate) {
+                                    if (!selectedDates.contains(curr)) selectedDates.add(curr)
+                                    curr = LocalDate.fromEpochDays(curr.toEpochDays() + 1)
+                                }
+                            }
+                            showDateRangePicker = false
+                        },
+                        role = GlassDialogButtonRole.Primary,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        MiuixText(stringResource(Res.string.action_confirm))
+                    }
+                }
             }
         }
     }
