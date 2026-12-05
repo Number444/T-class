@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdvancedColorPicker
 import com.xingheyuzhuan.shiguangschedule.ui.components.ColorPickerConfig
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsViewModel
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import com.xingheyuzhuan.shiguangschedule.ui.theme.supportsDynamicColor
@@ -80,35 +81,9 @@ fun ThemeSettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val settings = uiState.appSettings
 
-    val surfaceColor = MaterialTheme.colorScheme.surface
-
-    Scaffold(
-        containerColor = surfaceColor,
-        topBar = {
-            Surface(
-                color = surfaceColor,
-                tonalElevation = 0.dp
-            ) {
-                TopAppBar(
-                    title = { Text(stringResource(Res.string.theme_settings_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                vectorResource(Res.drawable.arrow_back_24px),
-                                contentDescription = stringResource(Res.string.a11y_back)
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-            }
-        }
+    MiuixSubPageScaffold(
+        title = stringResource(Res.string.theme_settings_title),
+        onBack = onBack,
     ) { padding ->
         Column(
             modifier = Modifier

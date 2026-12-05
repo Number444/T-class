@@ -2,26 +2,24 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.LocalItemShapes
+import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.LocalInMiuixSettingsCard
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 标准设置行。
+ * Miuix 标准设置行（自动感知是否位于 SettingsGroupCard 内，独立使用时自动包 Miuix Card）。
  *
- * @param shapes 列表项形状，未指定时从所在分组读取
+ * @param shapes 保留参数兼容旧调用方
  */
 @Composable
 fun SettingsRow(
@@ -32,42 +30,30 @@ fun SettingsRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
-    shapes: ListItemShapes? = null,
+    @Suppress("UNUSED_PARAMETER") shapes: ListItemShapes? = null,
 ) {
-    val colors = ListItemDefaults.segmentedColors()
-    val content: @Composable () -> Unit = { Text(text = title) }
-    val supporting: (@Composable () -> Unit)? = subtitle?.let { { Text(text = it) } }
-    val itemShapes = shapes ?: LocalItemShapes.current
-        ?: ListItemDefaults.segmentedShapes(index = 0, count = 1)
-
-    if (onClick != null) {
-        SegmentedListItem(
+    val rowContent: @Composable () -> Unit = {
+        BasicComponent(
+            modifier = if (LocalInMiuixSettingsCard.current) modifier else Modifier.fillMaxWidth(),
+            title = title,
+            summary = subtitle,
+            startAction = leading,
+            endActions = trailing?.let { t -> { t() } },
             onClick = onClick,
-            shapes = itemShapes,
-            modifier = modifier,
             enabled = enabled,
-            leadingContent = leading,
-            trailingContent = trailing,
-            supportingContent = supporting,
-            verticalAlignment = Alignment.CenterVertically,
-            colors = colors,
-            elevation = ListItemDefaults.elevation(elevation = 2.dp),
-            content = content
         )
+    }
+
+    if (LocalInMiuixSettingsCard.current) {
+        rowContent()
     } else {
-        ListItem(
-            headlineContent = content,
-            modifier = modifier,
-            supportingContent = supporting,
-            leadingContent = leading,
-            trailingContent = trailing,
-            colors = colors,
-            shadowElevation = 2.dp
-        )
+        Card(modifier = modifier.fillMaxWidth()) {
+            rowContent()
+        }
     }
 }
 
-/** 设置行专用标准图标（24dp）。 */
+/** 设置行专用标准图标（24dp，适配 Miuix 配色）。 */
 @Composable
 fun SettingsIcon(
     modifier: Modifier = Modifier,
@@ -78,6 +64,6 @@ fun SettingsIcon(
         imageVector = imageVector,
         contentDescription = contentDescription,
         modifier = modifier.size(24.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant
+        tint = MiuixTheme.colorScheme.onSurfaceVariantActions
     )
 }

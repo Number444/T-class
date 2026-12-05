@@ -1,35 +1,12 @@
 package com.xingheyuzhuan.shiguangschedule.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuite
@@ -42,26 +19,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xingheyuzhuan.shiguangschedule.Destination
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import shiguangschedule.shared.generated.resources.Res
@@ -74,7 +42,13 @@ import shiguangschedule.shared.generated.resources.view_agenda_24px
 import shiguangschedule.shared.generated.resources.view_agenda_filled_24px
 import shiguangschedule.shared.generated.resources.view_week_24px
 import shiguangschedule.shared.generated.resources.view_week_filled_24px
-import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private data class NavItemData(
     val label: String,
@@ -85,6 +59,49 @@ private data class NavItemData(
 
 /** 导航栏占用的底部高度，供页面计算滚动内容留白。 */
 val LocalScaffoldPadding = compositionLocalOf { PaddingValues(0.dp) }
+
+/** 当前页面主内容的实时背景模糊层，供悬浮玻璃组件与弹层复用。 */
+val LocalPageBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/** 同窗口 OS4 玻璃下拉弹层宿主状态，确保 GlassDropdownPopup 与页面 backdrop 坐标严格对齐。 */
+class GlassDropdownHostState {
+    var ownerId: Any? by mutableStateOf(null)
+        private set
+    var show: Boolean by mutableStateOf(false)
+        private set
+    var anchorBounds: Rect by mutableStateOf(Rect.Zero)
+        private set
+    var onDismissCallback: (() -> Unit)? by mutableStateOf(null)
+        private set
+    var content: (@Composable ColumnScope.() -> Unit)? by mutableStateOf(null)
+        private set
+
+    fun open(
+        owner: Any,
+        bounds: Rect,
+        onDismiss: () -> Unit,
+        menuContent: @Composable ColumnScope.() -> Unit,
+    ) {
+        ownerId = owner
+        anchorBounds = bounds
+        onDismissCallback = onDismiss
+        content = menuContent
+        show = true
+    }
+
+    fun close(owner: Any) {
+        if (ownerId === owner) {
+            show = false
+        }
+    }
+
+    fun dismissFromOutside() {
+        show = false
+        onDismissCallback?.invoke()
+    }
+}
+
+val LocalGlassDropdownHost = compositionLocalOf<GlassDropdownHostState?> { null }
 
 /** 页面可请求隐藏导航栏，用于浮层与导航栏冲突的场景。 */
 object NavigationBarController {
@@ -170,7 +187,7 @@ fun AdaptiveNavigationScaffold(
     }
 }
 
-/** 窄屏布局：内容铺满，导航栏悬浮于底部。 */
+/** 窄屏布局：内容铺满并捕获实时背景层，HyperOS 4 柔光玻璃胶囊导航栏悬浮于底部。 */
 @Composable
 private fun CompactNavigation(
     navItems: List<NavItemData>,
@@ -182,42 +199,64 @@ private fun CompactNavigation(
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
     val clearance = with(density) { barHeightPx.toDp() }
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop {
+        drawRect(surfaceColor)
+        drawContent()
+    }
+    val dropdownHostState = remember { GlassDropdownHostState() }
 
     val showNavigation = !NavigationBarController.isHiddenRequested &&
         currentDestination is Destination.MainDestination
+    val selectedIndex = navItems.indexOfFirst { it.destination == currentTopLevel }.coerceAtLeast(0)
+    val glassItems = remember(navItems, selectedIndex) {
+        navItems.mapIndexed { idx, item ->
+            GlassNavigationItem(
+                icon = if (idx == selectedIndex) item.selectedIcon else item.unselectedIcon,
+                label = item.label,
+                contentDescription = item.label,
+            )
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalScaffoldPadding provides
                 if (showNavigation) PaddingValues(bottom = clearance) else PaddingValues(0.dp),
+            LocalPageBackdrop provides backdrop,
+            LocalGlassDropdownHost provides dropdownHostState,
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+            ) {
                 content(PaddingValues(0.dp))
             }
         }
 
-        AnimatedVisibility(
+        GlassNavigationBar(
+            items = glassItems,
+            selectedIndex = selectedIndex,
+            onSelect = { index ->
+                navItems.getOrNull(index)?.let { onTabSelected(it.destination) }
+            },
+            backdrop = backdrop,
             visible = showNavigation,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            defaultWindowInsetsPadding = true,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp, vertical = 10.dp)
+                .onSizeChanged { barHeightPx = it.height },
+        )
+
+        GlassDropdownPopup(
+            show = dropdownHostState.show,
+            onDismissRequest = { dropdownHostState.dismissFromOutside() },
+            anchorBounds = dropdownHostState.anchorBounds,
+            backdrop = backdrop,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { barHeightPx = it.height }
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-                    )
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CapsuleNavigationBar(
-                    items = navItems,
-                    selectedIndex = navItems.indexOfFirst { it.destination == currentTopLevel },
-                    onSelect = { item -> onTabSelected(item.destination) },
-                )
-            }
+            dropdownHostState.content?.invoke(this)
         }
     }
 }
@@ -262,132 +301,4 @@ private fun ExpandedNavigation(
             }
         },
     )
-}
-
-/** 胶囊导航栏：滑块指示器，支持点击与拖动切换。 */
-@Composable
-private fun CapsuleNavigationBar(
-    items: List<NavItemData>,
-    selectedIndex: Int,
-    onSelect: (NavItemData) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val density = LocalDensity.current
-    var measuredWidthPx by remember { mutableIntStateOf(0) }
-    val itemCount = items.size.coerceAtLeast(1)
-    val slotWidthPx = measuredWidthPx.toFloat() / itemCount
-
-    val safeSelected = selectedIndex.coerceAtLeast(0)
-    val latestOnSelect = rememberUpdatedState(onSelect)
-
-    var indicatorX by remember { mutableFloatStateOf(0f) }
-    var initialized by remember { mutableStateOf(false) }
-    var dragging by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
-
-    LaunchedEffect(slotWidthPx, safeSelected) {
-        if (slotWidthPx <= 0f) return@LaunchedEffect
-        val target = slotWidthPx * safeSelected
-        if (!initialized) {
-            indicatorX = target
-            initialized = true
-        } else if (!dragging) {
-            Animatable(indicatorX).animateTo(target, animationSpec = spring()) {
-                indicatorX = value
-            }
-        }
-    }
-
-    val currentOffset = indicatorX
-
-    val indicatorColor = MaterialTheme.colorScheme.secondaryContainer
-    val activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-    val inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    val dragModifier = Modifier.pointerInput(itemCount, slotWidthPx) {
-        val maxOffset = slotWidthPx * (itemCount - 1)
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            down.consume()
-            dragging = true
-            val pointerId = down.id
-            indicatorX = (down.position.x - slotWidthPx / 2f).coerceIn(0f, maxOffset)
-
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == pointerId }
-                if (change == null || !change.pressed) break
-                change.consume()
-                indicatorX = (change.position.x - slotWidthPx / 2f).coerceIn(0f, maxOffset)
-            }
-
-            dragging = false
-            val committed = (indicatorX / slotWidthPx.coerceAtLeast(1f))
-                .roundToInt().coerceIn(0, items.lastIndex)
-            val target = slotWidthPx * committed
-            coroutineScope.launch {
-                Animatable(indicatorX).animateTo(target, animationSpec = spring()) {
-                    indicatorX = value
-                }
-            }
-            items.getOrNull(committed)?.let { latestOnSelect.value(it) }
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .width((itemCount * 96).dp)
-            .height(64.dp)
-            .onSizeChanged { measuredWidthPx = it.width }
-            .then(dragModifier)
-            .shadow(6.dp, CircleShape, clip = false)
-            .clip(CircleShape)
-            .background(NavigationBarDefaults.containerColor),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        if (slotWidthPx > 0f) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(indicatorX.roundToInt(), 0) }
-                    .width(with(density) { slotWidthPx.toDp() })
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(indicatorColor),
-            )
-        }
-
-        Row(modifier = Modifier.fillMaxSize()) {
-            items.forEachIndexed { index, item ->
-                val start = slotWidthPx * index
-                val overlap = (
-                    minOf(start + slotWidthPx, currentOffset + slotWidthPx) -
-                        maxOf(start, currentOffset)
-                    ).coerceAtLeast(0f)
-                val coverage = (overlap / slotWidthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                val active = coverage > 0.5f
-                val tint = if (active) activeContentColor else inactiveContentColor
-                val icon = if (active) item.selectedIcon else item.unselectedIcon
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = item.label,
-                        tint = tint,
-                    )
-                    Text(
-                        text = item.label,
-                        color = tint,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
 }

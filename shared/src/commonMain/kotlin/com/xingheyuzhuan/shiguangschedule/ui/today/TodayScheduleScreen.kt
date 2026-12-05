@@ -20,13 +20,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,25 +87,37 @@ fun TodayScheduleScreen(
     val uiState by viewModel.uiState.collectAsState()
     val gridStyle by viewModel.gridStyle.collectAsState()
     val isDark = LocalIsDarkTheme.current
+    val scrollBehavior = MiuixScrollBehavior()
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop {
+        drawRect(surfaceColor)
+        drawContent()
+    }
 
-    Scaffold(
+    MiuixScaffold(
+        containerColor = surfaceColor,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(Res.string.title_today_schedule),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors()
+            GlassTopAppBar(
+                title = stringResource(Res.string.title_today_schedule),
+                expandable = true,
+                progressiveBlur = true,
+                backdrop = backdrop,
+                scrollBehavior = scrollBehavior,
             )
         }
     ) { innerPadding ->
         when (val state = uiState) {
             is TodayUiState.Loading -> { /* 可放置圆圈加载 */ }
             is TodayUiState.Success -> {
-                TodayContent(state, gridStyle, isDark, innerPadding = innerPadding)
+                TodayContent(
+                    state = state,
+                    gridStyle = gridStyle,
+                    isDark = isDark,
+                    innerPadding = innerPadding,
+                    modifier = Modifier
+                        .layerBackdrop(backdrop)
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                )
             }
         }
     }
@@ -263,16 +279,14 @@ fun CourseTimelineItem(
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Card(
+            MiuixCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = themeColor
+                cornerRadius = 18.dp,
+                colors = MiuixCardDefaults.defaultColors(
+                    color = themeColor
                 ),
-                shape = MaterialTheme.shapes.medium,
-                elevation = if (isFinished) CardDefaults.cardElevation(defaultElevation = 0.dp)
-                else CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = model.course.name,
                         style = MaterialTheme.typography.titleMedium.copy(

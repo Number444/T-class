@@ -60,6 +60,13 @@ kotlin {
                 implementation(libs.compose.components.resources)
                 implementation(libs.compose.ui.tooling.preview)
 
+                // Miuix (HyperOS 风格 UI + 实时模糊/柔光玻璃)
+                implementation(libs.miuix.ui)
+                implementation(libs.miuix.preference)
+                implementation(libs.miuix.blur)
+                implementation(libs.miuix.glass)
+                implementation(libs.miuix.squircle)
+
                 // material颜色库
                 implementation(libs.material.kolor.material3)
 

@@ -2,19 +2,16 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.LocalItemShapes
+import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.LocalInMiuixSettingsCard
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 
-/** 带开关的设置行，点击整行可切换开关。 */
+/** Miuix 风格带开关设置行，点击整行可切换弹性开关。 */
 @Composable
 fun SettingsSwitchRow(
     modifier: Modifier = Modifier,
@@ -24,23 +21,25 @@ fun SettingsSwitchRow(
     subtitle: String? = null,
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-    shapes: ListItemShapes? = null,
+    @Suppress("UNUSED_PARAMETER") shapes: ListItemShapes? = null,
 ) {
-    val itemShapes = shapes ?: LocalItemShapes.current
-        ?: ListItemDefaults.segmentedShapes(index = 0, count = 1)
-    SegmentedListItem(
-        onClick = { onCheckedChange(!checked) },
-        shapes = itemShapes,
-        modifier = modifier,
-        enabled = enabled,
-        leadingContent = leading,
-        trailingContent = {
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        },
-        supportingContent = subtitle?.let { { Text(text = it) } },
-        verticalAlignment = Alignment.CenterVertically,
-        colors = ListItemDefaults.segmentedColors(),
-        elevation = ListItemDefaults.elevation(elevation = 2.dp),
-        content = { Text(text = title) }
-    )
+    val rowContent: @Composable () -> Unit = {
+        SwitchPreference(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            title = title,
+            summary = subtitle,
+            startAction = leading,
+            enabled = enabled,
+            modifier = if (LocalInMiuixSettingsCard.current) modifier else Modifier.fillMaxWidth(),
+        )
+    }
+
+    if (LocalInMiuixSettingsCard.current) {
+        rowContent()
+    } else {
+        Card(modifier = modifier.fillMaxWidth()) {
+            rowContent()
+        }
+    }
 }

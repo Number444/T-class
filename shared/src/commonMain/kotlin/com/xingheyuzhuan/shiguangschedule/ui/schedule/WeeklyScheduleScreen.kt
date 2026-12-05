@@ -73,6 +73,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.rememberSchedul
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiState
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
@@ -228,7 +229,7 @@ private fun WeeklyScheduleContentLoaded(
     }
     val gridScrollState = rememberScrollState()
 
-    val customTextColor = composedStyle.pageTextColor ?: MaterialTheme.colorScheme.onSurface
+    val customTextColor = composedStyle.pageTextColor ?: MiuixTheme.colorScheme.onBackground
     val customSubTextColor = customTextColor.copy(alpha = 0.7f)
 
     val (displayTitle, titleTextColor) = when {
@@ -261,7 +262,7 @@ private fun WeeklyScheduleContentLoaded(
             .fillMaxSize()
             .onSizeChanged { availableHeightPx = it.height }
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+        Surface(modifier = Modifier.fillMaxSize(), color = MiuixTheme.colorScheme.surface) {}
 
         uiState.wallpaperPath?.let { path ->
             AsyncImage(

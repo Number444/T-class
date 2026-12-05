@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.tool.FileManagerCallbacks
 import com.xingheyuzhuan.shiguangschedule.tool.rememberFileManager
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.SettingsGroupCard
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsIcon
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsRow
@@ -166,29 +167,9 @@ fun BackupScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(stringResource(Res.string.item_backup_restore)) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                                contentDescription = stringResource(Res.string.a11y_back)
-                            )
-                        }
-                    }
-                )
-                if (state.isBusy || state.isTesting) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                }
-            }
-        },
+    MiuixSubPageScaffold(
+        title = stringResource(Res.string.item_backup_restore),
+        onBack = onBack,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Column(
@@ -199,6 +180,13 @@ fun BackupScreen(
                 .padding(horizontal = settingPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (state.isBusy || state.isTesting) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
             SettingsGroupCard(
                 modifier = Modifier.padding(top = 8.dp),
                 title = stringResource(Res.string.section_data_maintenance)

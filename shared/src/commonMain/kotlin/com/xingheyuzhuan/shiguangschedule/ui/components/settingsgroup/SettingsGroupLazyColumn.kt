@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.SmallTitle
 
 /** 通用分组数据模型。 */
 data class SettingsGroup<T>(
@@ -54,12 +55,9 @@ fun <T> SettingsGroupLazyColumn(
     trailingContent: (@Composable () -> Unit)? = null,
     title: String? = null,
     headerContent: @Composable (title: String) -> Unit = { titleText ->
-        Text(
+        SmallTitle(
             text = titleText,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 4.dp)
+            insideMargin = PaddingValues(start = 12.dp, top = 16.dp, bottom = 8.dp)
         )
     },
     content: @Composable (item: T, shapes: ListItemShapes) -> Unit
@@ -70,7 +68,7 @@ fun <T> SettingsGroupLazyColumn(
         modifier = modifier.fillMaxWidth(),
         state = state,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(SegmentedGap)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         leadingContent?.let { leading ->
             item(key = Triple(-2, -1, -1)) { leading() }

@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTable
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.ToastManager
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
@@ -109,17 +110,9 @@ fun ManageCourseTablesScreen(
     val actionDelete = stringResource(Res.string.a11y_delete)
     val toastDeleteLastFailed = stringResource(Res.string.toast_delete_last_table_failed)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(titleManageTables) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(vectorResource(Res.drawable.arrow_back_24px), contentDescription = a11yBack)
-                    }
-                }
-            )
-        },
+    MiuixSubPageScaffold(
+        title = titleManageTables,
+        onBack = onBack,
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddTableDialog = true }) {
                 Icon(vectorResource(Res.drawable.add_24px), contentDescription = a11yAddNewTable)

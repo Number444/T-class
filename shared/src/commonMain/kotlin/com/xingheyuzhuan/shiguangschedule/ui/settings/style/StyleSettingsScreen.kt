@@ -58,6 +58,7 @@ import com.xingheyuzhuan.shiguangschedule.tool.rememberFileManager
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdvancedColorPicker
 import com.xingheyuzhuan.shiguangschedule.ui.components.ColorPickerConfig
 import com.xingheyuzhuan.shiguangschedule.ui.components.ImageCropper
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import com.xingheyuzhuan.shiguangschedule.ui.theme.rememberColorScheme
 import org.jetbrains.compose.resources.stringResource
@@ -141,17 +142,10 @@ fun StyleSettingsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = stringResource(Res.string.item_personalization), style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(vectorResource(Res.drawable.arrow_back_24px), contentDescription = stringResource(Res.string.a11y_back))
-                    }
-                }
-            )
-        }
+    MiuixSubPageScaffold(
+        title = stringResource(Res.string.item_personalization),
+        onBack = onBack,
+        expandable = false,
     ) { paddingValues ->
         val currentStyle = styleState
         val currentAppSettings = appSettings

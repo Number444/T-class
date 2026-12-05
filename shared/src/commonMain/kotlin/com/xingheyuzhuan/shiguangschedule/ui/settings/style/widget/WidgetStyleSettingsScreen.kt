@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdvancedColorPicker
 import com.xingheyuzhuan.shiguangschedule.ui.components.ColorPickerConfig
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.SliderWithInputField
 import com.xingheyuzhuan.shiguangschedule.ui.settings.style.StyleSwitchItem
 import org.jetbrains.compose.resources.stringResource
@@ -117,25 +118,9 @@ fun WidgetStyleSettingsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(Res.string.title_widget_style),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = stringResource(Res.string.a11y_back)
-                        )
-                    }
-                }
-            )
-        }
+    MiuixSubPageScaffold(
+        title = stringResource(Res.string.title_widget_style),
+        onBack = onBack,
     ) { innerPadding ->
         Column(
             modifier = Modifier

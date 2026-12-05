@@ -15,18 +15,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -119,30 +121,23 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    val appBarState = rememberTopAppBarState()
-    var availableHeightPx by remember { mutableIntStateOf(0) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-        state = appBarState,
-        canScroll = { availableHeightPx > 0 },
-        snapAnimationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
-    )
-    LaunchedEffect(availableHeightPx) {
-        appBarState.heightOffset = 0f
-        appBarState.contentOffset = 0f
+    val scrollBehavior = MiuixScrollBehavior()
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop {
+        drawRect(surfaceColor)
+        drawContent()
     }
 
-    Scaffold(
-        modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .onSizeChanged { availableHeightPx = it.height },
+    MiuixScaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = surfaceColor,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(stringResource(Res.string.title_schedule_settings)) },
+            GlassTopAppBar(
+                title = stringResource(Res.string.title_schedule_settings),
+                expandable = true,
+                progressiveBlur = true,
+                backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
             )
         }
     ) { innerPadding ->
@@ -176,6 +171,8 @@ fun SettingsScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .padding(horizontal = SETTING_PADDING),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
@@ -184,7 +181,7 @@ fun SettingsScreen(
                     top = innerPadding.calculateTopPadding(),
                     end = innerPadding.calculateEndPadding(layoutDirection),
                     bottom = scaffoldPadding.calculateBottomPadding() +
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
                 )
             ) {
                 item {

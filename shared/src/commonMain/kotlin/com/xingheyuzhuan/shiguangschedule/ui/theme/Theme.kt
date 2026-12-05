@@ -12,6 +12,9 @@ import com.xingheyuzhuan.shiguangschedule.data.model.AppSettingsModel
 import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
 import com.xingheyuzhuan.shiguangschedule.di.platform.DynamicColorSupport
 import org.koin.mp.KoinPlatform
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
 
 /**
  * 定义一个用于全局同步深色模式状态的 Local 变量。
@@ -80,11 +83,26 @@ fun ShiguangScheduleTheme(
         themeMode = themeMode
     )
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    val miuixColorMode = when {
+        dynamicColor -> if (darkTheme) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
+        darkTheme -> ColorSchemeMode.Dark
+        else -> ColorSchemeMode.Light
+    }
+    val miuixController = androidx.compose.runtime.remember(miuixColorMode, dynamicColor, colorScheme.primary, darkTheme) {
+        ThemeController(
+            colorSchemeMode = miuixColorMode,
+            keyColor = if (dynamicColor) colorScheme.primary else null,
+            isDark = darkTheme,
+        )
+    }
+
+    MiuixTheme(controller = miuixController) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }
 
 /**

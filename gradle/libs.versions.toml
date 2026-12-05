@@ -9,6 +9,7 @@ ksp = "2.3.10"
 
 # KMP & Compose Multiplatform 专属
 composeMultiplatform = "1.12.2"
+miuix = "0.9.5-beta01"
 kotlinxCoroutines = "1.11.0"
 material3 = "1.12.0-alpha03"
 materialKolor = "6.0.0"
@@ -62,6 +63,13 @@ compose-ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.r
 compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 compose-animation = { module = "org.jetbrains.compose.animation:animation", version.ref = "composeMultiplatform" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+
+# Miuix (HyperOS 风格 Compose Multiplatform UI 库)
+miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
+miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
+miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }
+miuix-squircle = { module = "top.yukonga.miuix.kmp:miuix-squircle", version.ref = "miuix" }
 
 # material颜色库
 material-kolor-material3 = { module = "com.materialkolor:material-kolor-material3", version.ref = "materialKolor" }

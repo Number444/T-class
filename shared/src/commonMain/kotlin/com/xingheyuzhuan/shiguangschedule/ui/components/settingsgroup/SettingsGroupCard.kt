@@ -2,21 +2,21 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemDefaults.SegmentedGap
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
+
+internal val LocalInMiuixSettingsCard = compositionLocalOf { false }
 
 class SettingsGroupScope {
     internal val items = mutableListOf<@Composable () -> Unit>()
@@ -28,7 +28,7 @@ class SettingsGroupScope {
 }
 
 /**
- * 条目较少的设置分组卡片。
+ * Miuix 风格设置分组卡片（超椭圆大圆角单卡片分组 + HyperOS 小标题）。
  *
  * @param title 分组标题，为空时不显示
  */
@@ -45,23 +45,19 @@ fun SettingsGroupCard(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (!title.isNullOrBlank()) {
-            Text(
+            SmallTitle(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                insideMargin = PaddingValues(start = 12.dp, top = 4.dp, bottom = 8.dp)
             )
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(SegmentedGap)
-        ) {
-            scope.items.forEachIndexed { index, itemComposable ->
-                val shapes = ListItemDefaults.segmentedShapes(index = index, count = itemCount)
-                CompositionLocalProvider(LocalItemShapes provides shapes) {
-                    itemComposable()
+        Card(modifier = Modifier.fillMaxWidth()) {
+            CompositionLocalProvider(LocalInMiuixSettingsCard provides true) {
+                scope.items.forEachIndexed { index, itemComposable ->
+                    val shapes = ListItemDefaults.segmentedShapes(index = index, count = itemCount)
+                    CompositionLocalProvider(LocalItemShapes provides shapes) {
+                        itemComposable()
+                    }
                 }
             }
         }
