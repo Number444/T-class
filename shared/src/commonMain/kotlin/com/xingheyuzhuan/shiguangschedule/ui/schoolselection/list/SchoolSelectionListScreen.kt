@@ -36,7 +36,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -126,7 +125,6 @@ fun SchoolSelectionListScreen(
         MiuixScaffold(
             modifier = Modifier.semantics { isTraversalGroup = true },
             containerColor = surfaceColor,
-            popupHost = {},
             contentWindowInsets = WindowInsets.safeDrawing.only(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal
             ),
@@ -410,28 +408,15 @@ fun CategoryTabs(
 
     val selectedIndex = displayCategories.indexOf(selectedCategory).coerceAtLeast(0)
     val tabs = displayCategories.map { getDisplayName(it) }
-    val backdrop = LocalPageBackdrop.current
 
-    if (backdrop != null) {
-        GlassSegmentedTabRow(
-            tabs = tabs,
-            selectedIndex = selectedIndex,
-            onSelect = { index -> displayCategories.getOrNull(index)?.let(onCategorySelected) },
-            backdrop = backdrop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-    } else {
-        MiuixTabRow(
-            tabs = tabs,
-            selectedTabIndex = selectedIndex,
-            onTabSelected = { index -> displayCategories.getOrNull(index)?.let(onCategorySelected) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-    }
+    MiuixTabRow(
+        tabs = tabs,
+        selectedTabIndex = selectedIndex,
+        onTabSelected = { index -> displayCategories.getOrNull(index)?.let(onCategorySelected) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 /** 单个学校条目，基于 [SettingsRow] 实现。 */

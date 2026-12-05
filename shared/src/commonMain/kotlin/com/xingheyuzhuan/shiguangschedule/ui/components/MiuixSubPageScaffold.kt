@@ -54,7 +54,6 @@ fun MiuixSubPageScaffold(
         MiuixScaffold(
             modifier = modifier.fillMaxSize(),
             containerColor = surfaceColor,
-            popupHost = {},
             topBar = {
                 GlassTopAppBar(
                     title = title,

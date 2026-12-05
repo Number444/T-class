@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -187,7 +188,7 @@ fun CourseTablePickerDialog(
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(stringResource(Res.string.action_cancel))
+                    MiuixText(stringResource(Res.string.action_cancel))
                 }
 
                 GlassDialogButton(
@@ -199,7 +200,7 @@ fun CourseTablePickerDialog(
                     role = GlassDialogButtonRole.Primary,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(stringResource(Res.string.action_confirm))
+                    MiuixText(stringResource(Res.string.action_confirm))
                 }
             }
         }

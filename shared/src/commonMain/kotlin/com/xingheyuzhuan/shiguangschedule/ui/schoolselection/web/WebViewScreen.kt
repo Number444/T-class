@@ -181,7 +181,6 @@ fun WebViewScreen(
 
     MiuixScaffold(
         containerColor = MiuixTheme.colorScheme.surface,
-        popupHost = {},
         contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             TopAppBar(

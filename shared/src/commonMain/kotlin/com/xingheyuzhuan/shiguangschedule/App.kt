@@ -143,10 +143,19 @@ fun AppNavigation(startDestination: Destination) {
     // 动画规格定义
     val slideAnimSpec = tween<IntOffset>(300)
 
-    val transitionSpec = remember(isCompact) {
+    val slideForwardSpec = remember(isCompact) {
         if (isCompact) {
             slideInHorizontally(initialOffsetX = { it }, animationSpec = slideAnimSpec) togetherWith
                     slideOutHorizontally(targetOffsetX = { -it / 3 }, animationSpec = slideAnimSpec) + fadeOut()
+        } else {
+            fadeIn(animationSpec = tween(150)) togetherWith ExitTransition.None
+        }
+    }
+
+    val slideBackwardTabSpec = remember(isCompact) {
+        if (isCompact) {
+            slideInHorizontally(initialOffsetX = { -it }, animationSpec = slideAnimSpec) togetherWith
+                    slideOutHorizontally(targetOffsetX = { it / 3 }, animationSpec = slideAnimSpec) + fadeOut()
         } else {
             fadeIn(animationSpec = tween(150)) togetherWith ExitTransition.None
         }
@@ -205,7 +214,13 @@ fun AppNavigation(startDestination: Destination) {
             entries = navigationState.toDecoratedEntries(entryProvider),
             onBack = onBack,
             modifier = Modifier.fillMaxSize(),
-            transitionSpec = { transitionSpec },
+            transitionSpec = {
+                if (navigationState.isTabSwitching && navigationState.tabSwitchDirection < 0) {
+                    slideBackwardTabSpec
+                } else {
+                    slideForwardSpec
+                }
+            },
             popTransitionSpec = { popTransitionSpec },
             predictivePopTransitionSpec = { predictivePopTransitionSpec }
         )

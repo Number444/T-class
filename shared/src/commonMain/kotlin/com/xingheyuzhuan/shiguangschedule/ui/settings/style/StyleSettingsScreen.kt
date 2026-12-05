@@ -21,9 +21,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
-import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -156,48 +159,57 @@ fun StyleSettingsScreen(
 
                 CompositionLocalProvider(LocalIsDarkTheme provides isPreviewDark) {
                     MaterialTheme(colorScheme = previewColorScheme) {
-                        Box(
-                            modifier = modifier
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                        ) {
+                        CompositionLocalProvider(LocalContentColor provides previewColorScheme.onBackground) {
+                            val previewSurfaceBg = MaterialTheme.colorScheme.surface
+                            val previewBackdrop = rememberLayerBackdrop {
+                                drawRect(previewSurfaceBg)
+                                drawContent()
+                            }
                             Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .horizontalScroll(rememberScrollState())
-                                    .pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                awaitPointerEvent()
+                                modifier = modifier
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .layerBackdrop(previewBackdrop)
+                                        .horizontalScroll(rememberScrollState())
+                                        .pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent()
+                                                }
                                             }
                                         }
+                                ) {
+                                    Box(modifier = Modifier.requiredWidth(windowWidthDp)) {
+                                        ScheduleGridContent(
+                                            style = currentStyle,
+                                            demoUiState = demoUiState,
+                                            wallpaperPath = wallpaperPath
+                                        )
                                     }
-                            ) {
-                                Box(modifier = Modifier.requiredWidth(windowWidthDp)) {
-                                    ScheduleGridContent(
-                                        style = currentStyle,
-                                        demoUiState = demoUiState,
-                                        wallpaperPath = wallpaperPath
+                                }
+
+                                // 切换深浅色预览悬浮按钮（绑定局部 previewBackdrop，避免与页面 backdrop 形成渲染环）
+                                GlassFloatingActionButton(
+                                    onClick = { viewModel.setPreviewDark(!isPreviewDark) },
+                                    backdrop = previewBackdrop,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(16.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = vectorResource(Res.drawable.contrast_24px),
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onBackground,
+                                        modifier = Modifier.graphicsLayer {
+                                            if (isPreviewDark) {
+                                                scaleX = -1f
+                                            }
+                                        }
                                     )
                                 }
-                            }
-
-                            // 切换深浅色预览悬浮按钮
-                            MiuixGlassFab(
-                                onClick = { viewModel.setPreviewDark(!isPreviewDark) },
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(16.dp)
-                            ) {
-                                Icon(
-                                    imageVector = vectorResource(Res.drawable.contrast_24px),
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                    modifier = Modifier.graphicsLayer {
-                                        if (isPreviewDark) {
-                                            scaleX = -1f
-                                        }
-                                    }
-                                )
                             }
                         }
                     }

@@ -212,24 +212,13 @@ private fun WidgetThemeModeSelector(
 
     val tabs = modes.map { it.second }
     val selectedIndex = modes.indexOfFirst { it.first == currentMode }.coerceAtLeast(0)
-    val backdrop = LocalPageBackdrop.current
 
-    if (backdrop != null) {
-        GlassSegmentedTabRow(
-            tabs = tabs,
-            selectedIndex = selectedIndex,
-            onSelect = { index -> modes.getOrNull(index)?.first?.let(onModeChange) },
-            backdrop = backdrop,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else {
-        MiuixTabRow(
-            tabs = tabs,
-            selectedTabIndex = selectedIndex,
-            onTabSelected = { index -> modes.getOrNull(index)?.first?.let(onModeChange) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    MiuixTabRow(
+        tabs = tabs,
+        selectedTabIndex = selectedIndex,
+        onTabSelected = { index -> modes.getOrNull(index)?.first?.let(onModeChange) },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

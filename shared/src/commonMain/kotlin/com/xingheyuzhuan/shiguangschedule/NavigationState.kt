@@ -19,6 +19,10 @@ class NavigationState(
     /** 当前选中的一级页面（tab）。 */
     var currentTopLevel: Destination.MainDestination by currentTopLevel
 
+    /** 最近一次导航是否为一级 Tab 切换，以及方向（1 = 向右切，-1 = 向左切）。 */
+    var isTabSwitching: Boolean = false
+    var tabSwitchDirection: Int = 1
+
     /** 当前一级页面对应的 back stack。 */
     val currentBackStack: NavBackStack<Destination>
         get() = backStacks.getValue(currentTopLevel)
@@ -46,14 +50,29 @@ class NavigationState(
 
 /** 导航操作器：负责修改 [NavigationState]，自身不保存可变状态。 */
 class Navigator(private val state: NavigationState) {
+    companion object {
+        /** 底栏从左到右的一级页面顺序，用于计算切换动画方向。 */
+        private val TAB_ORDER = listOf<Destination.MainDestination>(
+            Destination.TodaySchedule,
+            Destination.CourseSchedule,
+            Destination.Settings,
+        )
+    }
+
     /** 切 tab 时清理来源栈；二级页面压入当前栈。 */
     fun navigate(route: Destination) {
         if (route is Destination.MainDestination) {
             if (state.currentTopLevel != route) {
+                val fromIdx = TAB_ORDER.indexOf(state.currentTopLevel)
+                val toIdx = TAB_ORDER.indexOf(route)
+                state.isTabSwitching = true
+                state.tabSwitchDirection = if (toIdx >= fromIdx) 1 else -1
                 clearCurrentStack()
             }
             state.currentTopLevel = route
         } else {
+            state.isTabSwitching = false
+            state.tabSwitchDirection = 1
             val stack = state.currentBackStack
             if (stack.lastOrNull() != route) stack.add(route)
         }

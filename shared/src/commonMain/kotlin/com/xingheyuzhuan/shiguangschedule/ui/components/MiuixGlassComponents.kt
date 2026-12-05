@@ -18,6 +18,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextField as MiuixBasicTextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
@@ -75,7 +76,7 @@ fun MiuixGlassDialog(
                             role = GlassDialogButtonRole.Normal,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(
+                            MiuixText(
                                 text = dismissText,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
@@ -93,7 +94,7 @@ fun MiuixGlassDialog(
                             },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(
+                            MiuixText(
                                 text = confirmText,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,

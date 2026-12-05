@@ -39,12 +39,10 @@ import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdvancedColorPicker
 import com.xingheyuzhuan.shiguangschedule.ui.components.ColorPickerConfig
-import com.xingheyuzhuan.shiguangschedule.ui.components.LocalPageBackdrop
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsViewModel
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
@@ -211,24 +209,13 @@ private fun ThemeModeSelector(
     val modes = AppThemeMode.entries
     val tabs = modes.map { stringResource(it.labelRes) }
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
-    val backdrop = LocalPageBackdrop.current
 
-    if (backdrop != null) {
-        GlassSegmentedTabRow(
-            tabs = tabs,
-            selectedIndex = selectedIndex,
-            onSelect = { index -> modes.getOrNull(index)?.let(onModeSelected) },
-            backdrop = backdrop,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else {
-        MiuixTabRow(
-            tabs = tabs,
-            selectedTabIndex = selectedIndex,
-            onTabSelected = { index -> modes.getOrNull(index)?.let(onModeSelected) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    MiuixTabRow(
+        tabs = tabs,
+        selectedTabIndex = selectedIndex,
+        onTabSelected = { index -> modes.getOrNull(index)?.let(onModeSelected) },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
