@@ -4,10 +4,11 @@
     android:id="@+id/item_root_course_dark"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/widget_course_pill_bg_dark"
     android:gravity="center_vertical"
-    android:minHeight="60dp"
+    android:minHeight="56dp"
     android:orientation="vertical"
-    android:paddingHorizontal="4dp"
+    android:paddingHorizontal="10dp"
     android:paddingVertical="8dp">
 
     <LinearLayout

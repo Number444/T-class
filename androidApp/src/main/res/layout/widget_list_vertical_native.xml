@@ -11,7 +11,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_bg_rounded" />
+        android:src="@drawable/widget_soft_glass_base" />
+
+    <ImageView
+        android:id="@+id/card_glass_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_soft_glass_overlay_light" />
 
     <!-- 列表内容卡片 -->
     <LinearLayout
@@ -19,7 +26,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:padding="12dp">
 
         <!-- 头部信息栏 -->
         <RelativeLayout
@@ -53,9 +60,10 @@
             android:id="@+id/list_view_courses"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginTop="6dp"
             android:layout_weight="1"
-            android:divider="@null"
-            android:dividerHeight="0dp"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="6dp"
             android:fadingEdge="none"
             android:overScrollMode="never"
             android:scrollbars="none"
@@ -94,7 +102,14 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="fitXY"
-            android:src="@drawable/widget_bg_rounded" />
+            android:src="@drawable/widget_soft_glass_base" />
+
+        <ImageView
+            android:id="@+id/full_status_glass_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_overlay_light" />
 
         <LinearLayout
             android:layout_width="match_parent"

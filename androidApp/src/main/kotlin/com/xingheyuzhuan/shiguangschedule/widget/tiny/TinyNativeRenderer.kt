@@ -4,21 +4,15 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.annotation.ColorInt
-import androidx.annotation.FloatRange
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.widget.RemoteViewsCompat
 import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
-import com.xingheyuzhuan.shiguangschedule.tool.createMaterialKolorScheme
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
+import com.xingheyuzhuan.shiguangschedule.widget.common.SoftGlassWidgetStyleHelper
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -181,6 +175,7 @@ object TinyNativeRenderer {
             alphaPercent = alphaPercent,
             fontScale = fontScale,
             statusBgImgId = R.id.status_bg_image,
+            statusOverlayId = R.id.status_glass_overlay,
             titleId = R.id.tv_status_title,
             msgId = R.id.tv_status_msg
         )
@@ -192,6 +187,7 @@ object TinyNativeRenderer {
             alphaPercent = alphaPercent,
             fontScale = fontScale,
             statusBgImgId = R.id.status_bg_image_dark,
+            statusOverlayId = R.id.status_glass_overlay_dark,
             titleId = R.id.tv_status_title_dark,
             msgId = R.id.tv_status_msg_dark
         )
@@ -207,33 +203,22 @@ object TinyNativeRenderer {
         alphaPercent: Float,
         fontScale: Float,
         statusBgImgId: Int,
+        statusOverlayId: Int,
         titleId: Int,
         msgId: Int
     ) {
-        val scheme = if (seedColorLong != null) {
-            createMaterialKolorScheme(darkTheme = isDarkMode, seedColor = Color(seedColorLong))
-        } else {
-            createMaterialKolorScheme(darkTheme = isDarkMode)
-        }
+        val palette = SoftGlassWidgetStyleHelper.resolvePalette(isDarkMode, seedColorLong)
 
-        val baseBgColor: Int
-        val titleColor: Int
-        val msgColor: Int
-
-        if (seedColorLong == null) {
-            baseBgColor = scheme.surfaceContainer.toArgb()
-            titleColor = scheme.onSurface.toArgb()
-            msgColor = scheme.onSurfaceVariant.toArgb()
-        } else {
-            baseBgColor = scheme.primaryContainer.toArgb()
-            val contentColor = scheme.onPrimaryContainer.toArgb()
-            titleColor = contentColor
-            msgColor = contentColor
-        }
-
-        rv.setCardBackground(statusBgImgId, baseBgColor, alphaPercent)
-        rv.setTextColor(titleId, titleColor)
-        rv.setTextColor(msgId, msgColor)
+        SoftGlassWidgetStyleHelper.applySoftGlassBackground(
+            rv = rv,
+            bgViewId = statusBgImgId,
+            overlayViewId = statusOverlayId,
+            baseColor = palette.baseBgColor,
+            isDarkMode = isDarkMode,
+            alphaPercent = alphaPercent
+        )
+        rv.setTextColor(titleId, palette.primaryTextColor)
+        rv.setTextColor(msgId, palette.secondaryTextColor)
 
         val baseTitleSize = 15f
         val baseMsgSize = 11f
@@ -241,23 +226,5 @@ object TinyNativeRenderer {
 
         rv.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_DIP, baseTitleSize * scale)
         rv.setTextViewTextSize(msgId, TypedValue.COMPLEX_UNIT_DIP, baseMsgSize * scale)
-    }
-
-    /**
-     * 设置卡片背景色与透明度（兼容不同 Android 版本）
-     */
-    private fun RemoteViews.setCardBackground(
-        bgImageViewId: Int,
-        @ColorInt baseColor: Int,
-        @FloatRange(from = 0.0, to = 1.0) alphaPercent: Float
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            this.setColorStateList(bgImageViewId, "setImageTintList", ColorStateList.valueOf(baseColor))
-        } else {
-            this.setInt(bgImageViewId, "setColorFilter", baseColor)
-        }
-
-        val alphaInt = (alphaPercent * 255).toInt().coerceIn(0, 255)
-        this.setInt(bgImageViewId, "setImageAlpha", alphaInt)
     }
 }

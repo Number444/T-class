@@ -4,22 +4,16 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.annotation.ColorInt
-import androidx.annotation.FloatRange
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.widget.RemoteViewsCompat
 import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
-import com.xingheyuzhuan.shiguangschedule.tool.createMaterialKolorScheme
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetCourseProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
+import com.xingheyuzhuan.shiguangschedule.widget.common.SoftGlassWidgetStyleHelper
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -181,11 +175,15 @@ object ListVerticalNativeRenderer {
      * 重置小组件内部视图的可见性状态
      */
     private fun resetWidgetState(rv: RemoteViews) {
+        rv.setViewVisibility(R.id.card_bg_image, View.VISIBLE)
+        rv.setViewVisibility(R.id.card_glass_overlay, View.VISIBLE)
         rv.setViewVisibility(R.id.container_full_status, View.GONE)
         rv.setViewVisibility(R.id.inner_content_card, View.VISIBLE)
         rv.setViewVisibility(R.id.list_view_courses, View.GONE)
         rv.setViewVisibility(R.id.container_status, View.GONE)
 
+        rv.setViewVisibility(R.id.card_bg_image_dark, View.VISIBLE)
+        rv.setViewVisibility(R.id.card_glass_overlay_dark, View.VISIBLE)
         rv.setViewVisibility(R.id.container_full_status_dark, View.GONE)
         rv.setViewVisibility(R.id.inner_content_card_dark, View.VISIBLE)
         rv.setViewVisibility(R.id.list_view_courses_dark, View.GONE)
@@ -248,11 +246,15 @@ object ListVerticalNativeRenderer {
      */
     private fun showStatus(rv: RemoteViews, title: String, msg: String?, isFullCover: Boolean) {
         if (isFullCover) {
+            rv.setViewVisibility(R.id.card_bg_image, View.GONE)
+            rv.setViewVisibility(R.id.card_glass_overlay, View.GONE)
             rv.setViewVisibility(R.id.inner_content_card, View.GONE)
             rv.setViewVisibility(R.id.container_status, View.GONE)
             rv.setViewVisibility(R.id.container_full_status, View.VISIBLE)
             rv.setTextViewText(R.id.tv_full_status_title, title)
 
+            rv.setViewVisibility(R.id.card_bg_image_dark, View.GONE)
+            rv.setViewVisibility(R.id.card_glass_overlay_dark, View.GONE)
             rv.setViewVisibility(R.id.inner_content_card_dark, View.GONE)
             rv.setViewVisibility(R.id.container_status_dark, View.GONE)
             rv.setViewVisibility(R.id.container_full_status_dark, View.VISIBLE)
@@ -307,55 +309,53 @@ object ListVerticalNativeRenderer {
 
         applyGroupStyle(
             rv, isDarkForLightId, seedColorLong, alphaPercent, fontScale,
-            R.id.card_bg_image, R.id.full_status_bg_image, R.id.tv_header_title, R.id.tv_header_count_summary,
+            R.id.card_bg_image, R.id.card_glass_overlay, R.id.full_status_bg_image, R.id.full_status_glass_overlay,
+            R.id.tv_header_title, R.id.tv_header_count_summary,
             R.id.tv_status_title, R.id.tv_status_msg, R.id.tv_full_status_title, R.id.tv_full_status_msg
         )
 
         applyGroupStyle(
             rv, isDarkForDarkId, seedColorLong, alphaPercent, fontScale,
-            R.id.card_bg_image_dark, R.id.full_status_bg_image_dark, R.id.tv_header_title_dark, R.id.tv_header_count_summary_dark,
+            R.id.card_bg_image_dark, R.id.card_glass_overlay_dark, R.id.full_status_bg_image_dark, R.id.full_status_glass_overlay_dark,
+            R.id.tv_header_title_dark, R.id.tv_header_count_summary_dark,
             R.id.tv_status_title_dark, R.id.tv_status_msg_dark, R.id.tv_full_status_title_dark, R.id.tv_full_status_msg_dark
         )
     }
 
     /**
-     * 设置状态视图组的背景色、文字颜色与字体缩放
+     * 设置状态视图组的柔光玻璃背景、文字颜色与字体缩放
      */
     private fun applyGroupStyle(
         rv: RemoteViews, isDarkMode: Boolean, seedColorLong: Long?, alphaPercent: Float, fontScale: Float,
-        cardBgId: Int, fullStatusBgId: Int, headerTitleId: Int, headerCountSummaryId: Int,
+        cardBgId: Int, cardOverlayId: Int, fullStatusBgId: Int, fullStatusOverlayId: Int,
+        headerTitleId: Int, headerCountSummaryId: Int,
         statusTitleId: Int, statusMsgId: Int, fullStatusTitleId: Int, fullStatusMsgId: Int
     ) {
-        val scheme = if (seedColorLong != null) {
-            createMaterialKolorScheme(darkTheme = isDarkMode, seedColor = Color(seedColorLong))
-        } else {
-            createMaterialKolorScheme(darkTheme = isDarkMode)
-        }
+        val palette = SoftGlassWidgetStyleHelper.resolvePalette(isDarkMode, seedColorLong)
 
-        val baseBgColor: Int
-        val primaryTextColor: Int
-        val secondaryTextColor: Int
+        SoftGlassWidgetStyleHelper.applySoftGlassBackground(
+            rv = rv,
+            bgViewId = cardBgId,
+            overlayViewId = cardOverlayId,
+            baseColor = palette.baseBgColor,
+            isDarkMode = isDarkMode,
+            alphaPercent = alphaPercent
+        )
+        SoftGlassWidgetStyleHelper.applySoftGlassBackground(
+            rv = rv,
+            bgViewId = fullStatusBgId,
+            overlayViewId = fullStatusOverlayId,
+            baseColor = palette.baseBgColor,
+            isDarkMode = isDarkMode,
+            alphaPercent = alphaPercent
+        )
 
-        if (seedColorLong == null) {
-            baseBgColor = scheme.surfaceContainer.toArgb()
-            primaryTextColor = scheme.onSurface.toArgb()
-            secondaryTextColor = scheme.onSurfaceVariant.toArgb()
-        } else {
-            baseBgColor = scheme.primaryContainer.toArgb()
-            val contentColor = scheme.onPrimaryContainer.toArgb()
-            primaryTextColor = contentColor
-            secondaryTextColor = contentColor
-        }
-
-        rv.setImageViewBackground(cardBgId, baseBgColor, alphaPercent)
-        rv.setImageViewBackground(fullStatusBgId, baseBgColor, alphaPercent)
-
-        rv.setTextColor(headerTitleId, primaryTextColor)
-        rv.setTextColor(headerCountSummaryId, secondaryTextColor)
-        rv.setTextColor(statusTitleId, primaryTextColor)
-        rv.setTextColor(statusMsgId, secondaryTextColor)
-        rv.setTextColor(fullStatusTitleId, primaryTextColor)
-        rv.setTextColor(fullStatusMsgId, secondaryTextColor)
+        rv.setTextColor(headerTitleId, palette.primaryTextColor)
+        rv.setTextColor(headerCountSummaryId, palette.secondaryTextColor)
+        rv.setTextColor(statusTitleId, palette.primaryTextColor)
+        rv.setTextColor(statusMsgId, palette.secondaryTextColor)
+        rv.setTextColor(fullStatusTitleId, palette.primaryTextColor)
+        rv.setTextColor(fullStatusMsgId, palette.secondaryTextColor)
 
         val baseHeaderTitleSize = 11f
         val baseHeaderCountSize = 10f
@@ -372,21 +372,5 @@ object ListVerticalNativeRenderer {
         rv.setTextViewTextSize(statusMsgId, TypedValue.COMPLEX_UNIT_DIP, baseStatusMsgSize * scale)
         rv.setTextViewTextSize(fullStatusTitleId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusTitleSize * scale)
         rv.setTextViewTextSize(fullStatusMsgId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusMsgSize * scale)
-    }
-
-    /**
-     * 设置 ImageView 背景色与透明度（兼容不同 Android 版本）
-     */
-    private fun RemoteViews.setImageViewBackground(
-        bgViewId: Int, @ColorInt baseColor: Int, @FloatRange(from = 0.0, to = 1.0) alphaPercent: Float
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            this.setColorStateList(bgViewId, "setImageTintList", ColorStateList.valueOf(baseColor))
-        } else {
-            this.setInt(bgViewId, "setColorFilter", baseColor)
-        }
-
-        val alphaInt = (alphaPercent * 255).toInt().coerceIn(0, 255)
-        this.setInt(bgViewId, "setImageAlpha", alphaInt)
     }
 }

@@ -11,12 +11,19 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- 专门接收浅色背景着色与透明度的 ImageView -->
         <ImageView
             android:id="@+id/card_bg_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:src="@drawable/widget_bg_rounded" />
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_base" />
+
+        <ImageView
+            android:id="@+id/card_glass_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_overlay_light" />
 
         <!-- 双列内容容器（保持背景透明） -->
         <LinearLayout
@@ -24,7 +31,7 @@
             android:layout_height="match_parent"
             android:baselineAligned="false"
             android:orientation="horizontal"
-            android:padding="10dp">
+            android:padding="12dp">
 
             <!-- 左侧：今日课程区域 -->
             <RelativeLayout
@@ -70,10 +77,11 @@
                         android:id="@+id/list_view_today"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="6dp"
                         android:layout_weight="1"
-                        android:divider="@null"
-                        android:dividerHeight="0dp" />
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="5dp"
+                        android:scrollbars="none" />
                 </LinearLayout>
 
                 <!-- 今日无课提示 -->
@@ -149,10 +157,11 @@
                         android:id="@+id/list_view_tomorrow"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="6dp"
                         android:layout_weight="1"
-                        android:divider="@null"
-                        android:dividerHeight="0dp" />
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="5dp"
+                        android:scrollbars="none" />
                 </LinearLayout>
 
                 <!-- 明日无课提示 -->
@@ -188,7 +197,15 @@
             android:id="@+id/full_status_bg_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:src="@drawable/widget_bg_rounded" />
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_base" />
+
+        <ImageView
+            android:id="@+id/full_status_glass_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_overlay_light" />
 
         <LinearLayout
             android:layout_width="match_parent"

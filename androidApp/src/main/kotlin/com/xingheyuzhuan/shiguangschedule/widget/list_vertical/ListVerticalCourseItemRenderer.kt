@@ -13,6 +13,7 @@ import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeM
 import com.xingheyuzhuan.shiguangschedule.tool.createMaterialKolorScheme
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetCourseProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
+import com.xingheyuzhuan.shiguangschedule.widget.common.SoftGlassWidgetStyleHelper
 
 object ListVerticalCourseItemRenderer {
 
@@ -101,42 +102,27 @@ object ListVerticalCourseItemRenderer {
         val isDarkForDarkId = themeMode != WidgetThemeModeProto.WIDGET_THEME_LIGHT
 
         applyStyleForGroup(rv, isDarkForLightId, seedColorLong, fontScale,
+            R.id.item_root_course,
             R.id.tv_course_name, R.id.tv_course_start_time, R.id.tv_course_end_time, R.id.tv_course_position, R.id.tv_course_teacher)
 
         applyStyleForGroup(rv, isDarkForDarkId, seedColorLong, fontScale,
+            R.id.item_root_course_dark,
             R.id.tv_course_name_dark, R.id.tv_course_start_time_dark, R.id.tv_course_end_time_dark, R.id.tv_course_position_dark, R.id.tv_course_teacher_dark)
     }
 
     private fun applyStyleForGroup(
         rv: RemoteViews, isDarkMode: Boolean, seedColorLong: Long?, fontScale: Float,
+        itemRootId: Int,
         courseNameId: Int, startTimeId: Int, endTimeId: Int, coursePositionId: Int, courseTeacherId: Int
     ) {
-        val scheme = if (seedColorLong != null) {
-            createMaterialKolorScheme(darkTheme = isDarkMode, seedColor = Color(seedColorLong))
-        } else {
-            createMaterialKolorScheme(darkTheme = isDarkMode)
-        }
+        SoftGlassWidgetStyleHelper.applyCoursePillBackground(rv, itemRootId, isDarkMode)
+        val palette = SoftGlassWidgetStyleHelper.resolvePalette(isDarkMode, seedColorLong)
 
-        val primaryTextColor: Int
-        val secondaryTextColor: Int
-        val hintTextColor: Int
-
-        if (seedColorLong == null) {
-            primaryTextColor = scheme.onSurface.toArgb()
-            secondaryTextColor = scheme.onSurfaceVariant.toArgb()
-            hintTextColor = scheme.outline.toArgb()
-        } else {
-            val contentColor = scheme.onPrimaryContainer.toArgb()
-            primaryTextColor = contentColor
-            secondaryTextColor = contentColor
-            hintTextColor = contentColor
-        }
-
-        rv.setTextColor(courseNameId, primaryTextColor)
-        rv.setTextColor(startTimeId, primaryTextColor)
-        rv.setTextColor(endTimeId, secondaryTextColor)
-        rv.setTextColor(coursePositionId, secondaryTextColor)
-        rv.setTextColor(courseTeacherId, hintTextColor)
+        rv.setTextColor(courseNameId, palette.primaryTextColor)
+        rv.setTextColor(startTimeId, palette.primaryTextColor)
+        rv.setTextColor(endTimeId, palette.secondaryTextColor)
+        rv.setTextColor(coursePositionId, palette.secondaryTextColor)
+        rv.setTextColor(courseTeacherId, palette.hintTextColor)
 
         val baseNameSize = 13f
         val baseTimeSize = 10.5f

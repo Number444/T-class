@@ -23,7 +23,15 @@
             android:id="@+id/status_bg_image_dark"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:src="@drawable/widget_bg_rounded" />
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_base" />
+
+        <ImageView
+            android:id="@+id/status_glass_overlay_dark"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_overlay_dark" />
 
         <!-- 居中的提示文本内容 -->
         <LinearLayout

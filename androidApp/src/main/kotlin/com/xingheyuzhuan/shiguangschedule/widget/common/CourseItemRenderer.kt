@@ -27,11 +27,40 @@ object CourseItemRenderer {
         context: Context,
         snapshot: WidgetSnapshot,
         course: WidgetCourseProto
+    ): RemoteViews = createCourseItemViewInternal(
+        context = context,
+        snapshot = snapshot,
+        course = course,
+        layoutResId = R.layout.widget_item_course_common,
+        isSoftGlass = false
+    )
+
+    /**
+     * 绑定单条课程数据到 HyperOS 4 柔光玻璃悬浮子卡片布局（Compact 切片专用）
+     */
+    fun createCompactGlassCourseItemView(
+        context: Context,
+        snapshot: WidgetSnapshot,
+        course: WidgetCourseProto
+    ): RemoteViews = createCourseItemViewInternal(
+        context = context,
+        snapshot = snapshot,
+        course = course,
+        layoutResId = R.layout.widget_item_course_compact_glass,
+        isSoftGlass = true
+    )
+
+    private fun createCourseItemViewInternal(
+        context: Context,
+        snapshot: WidgetSnapshot,
+        course: WidgetCourseProto,
+        layoutResId: Int,
+        isSoftGlass: Boolean
     ): RemoteViews {
-        val itemRv = RemoteViews(context.packageName, R.layout.widget_item_course_common)
+        val itemRv = RemoteViews(context.packageName, layoutResId)
 
         // 1. 应用小组件动态主题样式与字体缩放
-        applyWidgetStyle(itemRv, snapshot)
+        applyWidgetStyle(itemRv, snapshot, isSoftGlass)
 
         // 2. 设置课程名称与时间
         itemRv.setTextViewText(R.id.tv_course_name, course.name)
@@ -111,7 +140,7 @@ object CourseItemRenderer {
     /**
      * 解析主题配置并分别应用于常规与暗色视图控件
      */
-    private fun applyWidgetStyle(rv: RemoteViews, snapshot: WidgetSnapshot) {
+    private fun applyWidgetStyle(rv: RemoteViews, snapshot: WidgetSnapshot, isSoftGlass: Boolean) {
         val widgetStyle = snapshot.style?.widget_style
 
         val fontScale: Float = widgetStyle?.font_scale ?: 1.0f
@@ -133,6 +162,8 @@ object CourseItemRenderer {
             isDarkMode = isDarkForLightId,
             seedColorLong = seedColorLong,
             fontScale = fontScale,
+            isSoftGlass = isSoftGlass,
+            rootCardId = R.id.item_root_card,
             courseNameId = R.id.tv_course_name,
             courseTimeId = R.id.tv_course_time,
             coursePositionId = R.id.tv_course_position,
@@ -145,6 +176,8 @@ object CourseItemRenderer {
             isDarkMode = isDarkForDarkId,
             seedColorLong = seedColorLong,
             fontScale = fontScale,
+            isSoftGlass = isSoftGlass,
+            rootCardId = R.id.item_root_card_dark,
             courseNameId = R.id.tv_course_name_dark,
             courseTimeId = R.id.tv_course_time_dark,
             coursePositionId = R.id.tv_course_position_dark,
@@ -160,11 +193,22 @@ object CourseItemRenderer {
         isDarkMode: Boolean,
         seedColorLong: Long?,
         fontScale: Float,
+        isSoftGlass: Boolean,
+        rootCardId: Int,
         courseNameId: Int,
         courseTimeId: Int,
         coursePositionId: Int,
         courseTeacherId: Int
     ) {
+        if (isSoftGlass) {
+            val pillBgRes = if (isDarkMode) {
+                R.drawable.widget_course_pill_bg_dark
+            } else {
+                R.drawable.widget_course_pill_bg_light
+            }
+            rv.setInt(rootCardId, "setBackgroundResource", pillBgRes)
+        }
+
         val scheme = if (seedColorLong != null) {
             createMaterialKolorScheme(darkTheme = isDarkMode, seedColor = Color(seedColorLong))
         } else {
@@ -176,10 +220,22 @@ object CourseItemRenderer {
         val hintTextColor: Int
 
         if (seedColorLong == null) {
-            // 默认极简模式
-            primaryTextColor = scheme.onSurface.toArgb()
-            secondaryTextColor = scheme.onSurfaceVariant.toArgb()
-            hintTextColor = scheme.outline.toArgb()
+            if (isSoftGlass) {
+                if (isDarkMode) {
+                    primaryTextColor = 0xFFF4F6FA.toInt()
+                    secondaryTextColor = 0xFFC5CBD6.toInt()
+                    hintTextColor = 0xFF949CA9.toInt()
+                } else {
+                    primaryTextColor = 0xFF141821.toInt()
+                    secondaryTextColor = 0xFF4B5565.toInt()
+                    hintTextColor = 0xFF6B7280.toInt()
+                }
+            } else {
+                // 默认极简模式
+                primaryTextColor = scheme.onSurface.toArgb()
+                secondaryTextColor = scheme.onSurfaceVariant.toArgb()
+                hintTextColor = scheme.outline.toArgb()
+            }
         } else {
             // 个性定制模式
             val contentColor = scheme.onPrimaryContainer.toArgb()

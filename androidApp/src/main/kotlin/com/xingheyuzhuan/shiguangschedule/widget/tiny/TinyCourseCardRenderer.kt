@@ -6,15 +6,11 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.annotation.ColorInt
-import androidx.annotation.FloatRange
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import com.xingheyuzhuan.shiguangschedule.R
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
-import com.xingheyuzhuan.shiguangschedule.tool.createMaterialKolorScheme
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetCourseProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
+import com.xingheyuzhuan.shiguangschedule.widget.common.SoftGlassWidgetStyleHelper
 
 /**
  * 迷你课程卡片渲染器（用于 StackView 子项）
@@ -135,6 +131,7 @@ object TinyCourseCardRenderer {
             alphaPercent = alphaPercent,
             fontScale = fontScale,
             cardBgId = R.id.card_bg_image,
+            cardOverlayId = R.id.card_glass_overlay,
             courseNameId = R.id.tv_course_name,
             remainingCountId = R.id.tv_remaining_count,
             courseTimeId = R.id.tv_course_time,
@@ -149,6 +146,7 @@ object TinyCourseCardRenderer {
             alphaPercent = alphaPercent,
             fontScale = fontScale,
             cardBgId = R.id.card_bg_image_dark,
+            cardOverlayId = R.id.card_glass_overlay_dark,
             courseNameId = R.id.tv_course_name_dark,
             remainingCountId = R.id.tv_remaining_count_dark,
             courseTimeId = R.id.tv_course_time_dark,
@@ -166,42 +164,28 @@ object TinyCourseCardRenderer {
         alphaPercent: Float,
         fontScale: Float,
         cardBgId: Int,
+        cardOverlayId: Int,
         courseNameId: Int,
         remainingCountId: Int,
         courseTimeId: Int,
         coursePositionId: Int
     ) {
-        // 根据 seedColorLong 是否为空选择生成 Scheme 的方式（不传 seedColor 时使用函数内部默认参数）
-        val scheme = if (seedColorLong != null) {
-            createMaterialKolorScheme(darkTheme = isDarkMode, seedColor = Color(seedColorLong))
-        } else {
-            createMaterialKolorScheme(darkTheme = isDarkMode)
-        }
+        val palette = SoftGlassWidgetStyleHelper.resolvePalette(isDarkMode, seedColorLong)
 
-        val baseBgColor: Int
-        val primaryTextColor: Int
-        val secondaryTextColor: Int
-
-        if (seedColorLong == null) {
-            // 1. 默认极简模式：Surface 语义（背景极简黑白灰，标题与副标题靠 onSurface 与 onSurfaceVariant 区分）
-            baseBgColor = scheme.surfaceContainer.toArgb()
-            primaryTextColor = scheme.onSurface.toArgb()
-            secondaryTextColor = scheme.onSurfaceVariant.toArgb()
-        } else {
-            // 2. 个性定制模式：Container 语义（彩色背景，文本统一使用对应 onContainer 保证可读性）
-            baseBgColor = scheme.primaryContainer.toArgb()
-            val contentColor = scheme.onPrimaryContainer.toArgb()
-            primaryTextColor = contentColor
-            secondaryTextColor = contentColor
-        }
-
-        rv.setCardBackground(cardBgId, baseBgColor, alphaPercent)
+        SoftGlassWidgetStyleHelper.applySoftGlassBackground(
+            rv = rv,
+            bgViewId = cardBgId,
+            overlayViewId = cardOverlayId,
+            baseColor = palette.baseBgColor,
+            isDarkMode = isDarkMode,
+            alphaPercent = alphaPercent
+        )
 
         // 设置文本颜色
-        rv.setTextColor(courseNameId, primaryTextColor)
-        rv.setTextColor(remainingCountId, primaryTextColor)
-        rv.setTextColor(courseTimeId, secondaryTextColor)
-        rv.setTextColor(coursePositionId, secondaryTextColor)
+        rv.setTextColor(courseNameId, palette.primaryTextColor)
+        rv.setTextColor(remainingCountId, palette.primaryTextColor)
+        rv.setTextColor(courseTimeId, palette.secondaryTextColor)
+        rv.setTextColor(coursePositionId, palette.secondaryTextColor)
 
         // 基础字体大小定义 (dp)
         val baseCourseNameSize = 14f
@@ -216,23 +200,5 @@ object TinyCourseCardRenderer {
         rv.setTextViewTextSize(remainingCountId, TypedValue.COMPLEX_UNIT_DIP, baseRemainingCountSize * scale)
         rv.setTextViewTextSize(courseTimeId, TypedValue.COMPLEX_UNIT_DIP, baseCourseTimeSize * scale)
         rv.setTextViewTextSize(coursePositionId, TypedValue.COMPLEX_UNIT_DIP, baseCoursePositionSize * scale)
-    }
-
-    /**
-     * 设置卡片背景色及透明度
-     */
-    private fun RemoteViews.setCardBackground(
-        bgImageViewId: Int,
-        @ColorInt baseColor: Int,
-        @FloatRange(from = 0.0, to = 1.0) alphaPercent: Float
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            this.setColorStateList(bgImageViewId, "setImageTintList", ColorStateList.valueOf(baseColor))
-        } else {
-            this.setInt(bgImageViewId, "setColorFilter", baseColor)
-        }
-
-        val alphaInt = (alphaPercent * 255).toInt().coerceIn(0, 255)
-        this.setInt(bgImageViewId, "setImageAlpha", alphaInt)
     }
 }

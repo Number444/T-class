@@ -5,25 +5,34 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- 1. 主卡片视图：包含背景 ImageView 与内容布局 -->
+    <!-- 1. 主卡片视图：底层柔光磨砂底 + 表层 135° 光学高光层 + 内容层 -->
     <FrameLayout
         android:id="@+id/inner_content_card"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- 专门接收背景着色与透明度的 ImageView -->
+        <!-- 底层：接收动态着色与透明度的柔光磨砂底 -->
         <ImageView
             android:id="@+id/card_bg_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:src="@drawable/widget_bg_rounded" />
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_base" />
 
-        <!-- 实际内容容器（不设置背景，保持透明） -->
+        <!-- 表层：不着色的 135° 漫反射光泽与倒角亮边 -->
+        <ImageView
+            android:id="@+id/card_glass_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_overlay_light" />
+
+        <!-- 内容层 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:padding="10dp">
+            android:padding="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -35,13 +44,14 @@
                     android:id="@+id/tv_header_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="11dp"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/widget_text_primary"
+                    android:textSize="12dp"
                     android:textStyle="bold"
                     tools:text="周三" />
 
                 <LinearLayout
-                    android:layout_width="4dp"
+                    android:layout_width="6dp"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal" />
 
@@ -49,9 +59,17 @@
                     android:id="@+id/tv_footer"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/widget_text_hint"
-                    android:textSize="8dp"
-                    tools:text="剩余 3 节" />
+                    android:background="@drawable/widget_badge_pill_light"
+                    android:includeFontPadding="false"
+                    android:paddingStart="6dp"
+                    android:paddingTop="1.5dp"
+                    android:paddingEnd="6dp"
+                    android:paddingBottom="1.5dp"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9dp"
+                    android:visibility="gone"
+                    tools:text="剩余 3 节"
+                    tools:visibility="visible" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -63,19 +81,21 @@
                     android:id="@+id/tv_current_week"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
                     android:textColor="@color/widget_text_secondary"
                     android:textSize="10dp"
-                    tools:text="第 18 周" />
+                    tools:text="12.05 第 18 周" />
             </LinearLayout>
 
             <ListView
                 android:id="@+id/list_view_courses"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="7dp"
                 android:layout_weight="1"
-                android:divider="@null"
-                android:dividerHeight="0dp" />
+                android:divider="@android:color/transparent"
+                android:dividerHeight="5dp"
+                android:scrollbars="none" />
 
             <!-- 无课/已结束 嵌入式状态提示 -->
             <LinearLayout
@@ -92,7 +112,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="@color/widget_text_primary"
-                    android:textSize="16dp"
+                    android:textSize="15dp"
                     android:textStyle="bold"
                     tools:text="今日课程已结束" />
 
@@ -109,7 +129,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- 2. 假期全屏覆盖视图（同样配备专属背景 ImageView） -->
+    <!-- 2. 假期全屏覆盖视图（同步双层柔光玻璃） -->
     <FrameLayout
         android:id="@+id/container_full_status"
         android:layout_width="match_parent"
@@ -121,14 +141,22 @@
             android:id="@+id/full_status_bg_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:src="@drawable/widget_bg_rounded" />
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_base" />
+
+        <ImageView
+            android:id="@+id/full_status_glass_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_soft_glass_overlay_light" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="10dp">
+            android:padding="12dp">
 
             <FrameLayout
                 android:layout_width="match_parent"

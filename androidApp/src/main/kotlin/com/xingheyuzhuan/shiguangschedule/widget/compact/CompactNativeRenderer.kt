@@ -4,23 +4,17 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.annotation.ColorInt
-import androidx.annotation.FloatRange
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.widget.RemoteViewsCompat
 import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
-import com.xingheyuzhuan.shiguangschedule.tool.createMaterialKolorScheme
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetCourseProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
 import com.xingheyuzhuan.shiguangschedule.widget.common.CourseItemRenderer
+import com.xingheyuzhuan.shiguangschedule.widget.common.SoftGlassWidgetStyleHelper
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -198,6 +192,7 @@ object CompactNativeRenderer {
         rv.setViewVisibility(R.id.list_view_courses, View.GONE)
         rv.setViewVisibility(R.id.container_status, View.GONE)
         rv.setViewVisibility(R.id.tv_current_week, View.GONE)
+        rv.setViewVisibility(R.id.tv_footer, View.GONE)
 
         // 暗色树重置
         rv.setViewVisibility(R.id.container_full_status_dark, View.GONE)
@@ -205,6 +200,7 @@ object CompactNativeRenderer {
         rv.setViewVisibility(R.id.list_view_courses_dark, View.GONE)
         rv.setViewVisibility(R.id.container_status_dark, View.GONE)
         rv.setViewVisibility(R.id.tv_current_week_dark, View.GONE)
+        rv.setViewVisibility(R.id.tv_footer_dark, View.GONE)
     }
 
     /**
@@ -224,18 +220,20 @@ object CompactNativeRenderer {
         rv.setViewVisibility(R.id.list_view_courses_dark, View.VISIBLE)
         rv.setViewVisibility(R.id.container_status_dark, View.GONE)
 
-        // 1. 更新底部汇总文本
+        // 1. 更新底部汇总文本（柔光胶囊徽标）
         val footerRes = if (isTomorrow) R.string.widget_course_total_count else R.string.widget_course_remaining_count
         val footerStr = context.getString(footerRes, courses.size)
         rv.setTextViewText(R.id.tv_footer, footerStr)
+        rv.setViewVisibility(R.id.tv_footer, View.VISIBLE)
         rv.setTextViewText(R.id.tv_footer_dark, footerStr)
+        rv.setViewVisibility(R.id.tv_footer_dark, View.VISIBLE)
 
         // 2. 使用 RemoteCollectionItems 构建数据源
         val builder = RemoteViewsCompat.RemoteCollectionItems.Builder()
 
         courses.forEach { course ->
-            // 构建单个课程子视图
-            val itemRv = CourseItemRenderer.createCourseItemView(context, snapshot, course)
+            // 构建单个柔光玻璃悬浮课程子视图
+            val itemRv = CourseItemRenderer.createCompactGlassCourseItemView(context, snapshot, course)
 
             // 设置子项点击响应（填充 Intent - 兼顾常规与暗色树）
             itemRv.setOnClickFillInIntent(R.id.item_root_card, Intent())
@@ -352,7 +350,9 @@ object CompactNativeRenderer {
             alphaPercent = alphaPercent,
             fontScale = fontScale,
             cardBgId = R.id.card_bg_image,
+            cardOverlayId = R.id.card_glass_overlay,
             fullStatusBgId = R.id.full_status_bg_image,
+            fullStatusOverlayId = R.id.full_status_glass_overlay,
             headerTitleId = R.id.tv_header_title,
             currentWeekId = R.id.tv_current_week,
             footerId = R.id.tv_footer,
@@ -370,7 +370,9 @@ object CompactNativeRenderer {
             alphaPercent = alphaPercent,
             fontScale = fontScale,
             cardBgId = R.id.card_bg_image_dark,
+            cardOverlayId = R.id.card_glass_overlay_dark,
             fullStatusBgId = R.id.full_status_bg_image_dark,
+            fullStatusOverlayId = R.id.full_status_glass_overlay_dark,
             headerTitleId = R.id.tv_header_title_dark,
             currentWeekId = R.id.tv_current_week_dark,
             footerId = R.id.tv_footer_dark,
@@ -382,7 +384,7 @@ object CompactNativeRenderer {
     }
 
     /**
-     * 设置组件组样式、颜色及缩放比例
+     * 设置组件组样式、柔光玻璃双层背景及字体缩放比例
      */
     private fun applyGroupStyle(
         rv: RemoteViews,
@@ -391,7 +393,9 @@ object CompactNativeRenderer {
         alphaPercent: Float,
         fontScale: Float,
         cardBgId: Int,
+        cardOverlayId: Int,
         fullStatusBgId: Int,
+        fullStatusOverlayId: Int,
         headerTitleId: Int,
         currentWeekId: Int,
         footerId: Int,
@@ -400,30 +404,31 @@ object CompactNativeRenderer {
         fullStatusTitleId: Int,
         fullStatusMsgId: Int
     ) {
-        val scheme = if (seedColorLong != null) {
-            createMaterialKolorScheme(darkTheme = isDarkMode, seedColor = Color(seedColorLong))
-        } else {
-            createMaterialKolorScheme(darkTheme = isDarkMode)
-        }
+        val palette = SoftGlassWidgetStyleHelper.resolvePalette(isDarkMode, seedColorLong)
+        val baseBgColor = palette.baseBgColor
+        val primaryTextColor = palette.primaryTextColor
+        val secondaryTextColor = palette.secondaryTextColor
 
-        val baseBgColor: Int
-        val primaryTextColor: Int
-        val secondaryTextColor: Int
+        // 双层柔光玻璃背景（统一 25% 底透度 + 135° 高光倒角）
+        SoftGlassWidgetStyleHelper.applySoftGlassBackground(
+            rv = rv,
+            bgViewId = cardBgId,
+            overlayViewId = cardOverlayId,
+            baseColor = baseBgColor,
+            isDarkMode = isDarkMode,
+            alphaPercent = alphaPercent
+        )
+        SoftGlassWidgetStyleHelper.applySoftGlassBackground(
+            rv = rv,
+            bgViewId = fullStatusBgId,
+            overlayViewId = fullStatusOverlayId,
+            baseColor = baseBgColor,
+            isDarkMode = isDarkMode,
+            alphaPercent = alphaPercent
+        )
 
-        if (seedColorLong == null) {
-            baseBgColor = scheme.surfaceContainer.toArgb()
-            primaryTextColor = scheme.onSurface.toArgb()
-            secondaryTextColor = scheme.onSurfaceVariant.toArgb()
-        } else {
-            baseBgColor = scheme.primaryContainer.toArgb()
-            val contentColor = scheme.onPrimaryContainer.toArgb()
-            primaryTextColor = contentColor
-            secondaryTextColor = contentColor
-        }
-
-        // 正确作用于 XML 中定义的 ImageView 背景元素
-        rv.setImageViewBackground(cardBgId, baseBgColor, alphaPercent)
-        rv.setImageViewBackground(fullStatusBgId, baseBgColor, alphaPercent)
+        // 头部剩余节数胶囊徽标背景随深浅色同步切换
+        SoftGlassWidgetStyleHelper.applyBadgePillBackground(rv, footerId, isDarkMode)
 
         // 动态设置文本颜色
         rv.setTextColor(headerTitleId, primaryTextColor)
@@ -435,10 +440,10 @@ object CompactNativeRenderer {
         rv.setTextColor(fullStatusMsgId, secondaryTextColor)
 
         // 基础字体大小定义 (dp)
-        val baseHeaderTitleSize = 11f
+        val baseHeaderTitleSize = 12f
         val baseCurrentWeekSize = 10f
-        val baseFooterSize = 8f
-        val baseStatusTitleSize = 16f
+        val baseFooterSize = 9f
+        val baseStatusTitleSize = 15f
         val baseStatusMsgSize = 11f
         val baseFullStatusTitleSize = 18f
         val baseFullStatusMsgSize = 13f
@@ -453,23 +458,5 @@ object CompactNativeRenderer {
         rv.setTextViewTextSize(statusMsgId, TypedValue.COMPLEX_UNIT_DIP, baseStatusMsgSize * scale)
         rv.setTextViewTextSize(fullStatusTitleId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusTitleSize * scale)
         rv.setTextViewTextSize(fullStatusMsgId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusMsgSize * scale)
-    }
-
-    /**
-     * 设置 ImageView 背景色与透明度（兼容不同 Android 版本）
-     */
-    private fun RemoteViews.setImageViewBackground(
-        bgViewId: Int,
-        @ColorInt baseColor: Int,
-        @FloatRange(from = 0.0, to = 1.0) alphaPercent: Float
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            this.setColorStateList(bgViewId, "setImageTintList", ColorStateList.valueOf(baseColor))
-        } else {
-            this.setInt(bgViewId, "setColorFilter", baseColor)
-        }
-
-        val alphaInt = (alphaPercent * 255).toInt().coerceIn(0, 255)
-        this.setInt(bgViewId, "setImageAlpha", alphaInt)
     }
 }
