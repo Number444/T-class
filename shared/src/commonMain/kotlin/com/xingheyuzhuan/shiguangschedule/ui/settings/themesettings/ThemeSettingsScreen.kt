@@ -17,25 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -52,7 +39,13 @@ import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdvancedColorPicker
 import com.xingheyuzhuan.shiguangschedule.ui.components.ColorPickerConfig
+import com.xingheyuzhuan.shiguangschedule.ui.components.LocalPageBackdrop
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsViewModel
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import com.xingheyuzhuan.shiguangschedule.ui.theme.supportsDynamicColor
@@ -151,7 +144,6 @@ fun ThemeSettingsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ColorPickerItem(
     label: String,
@@ -160,15 +152,11 @@ private fun ColorPickerItem(
     onReset: () -> Unit
 ) {
     var showSheet by remember { mutableStateOf(false) }
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
 
     Surface(
         onClick = { showSheet = true },
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+        color = MiuixTheme.colorScheme.surfaceContainer
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -185,30 +173,23 @@ private fun ColorPickerItem(
     }
 
     if (showSheet) {
-        ModalBottomSheet(
+        MiuixGlassBottomSheet(
             onDismissRequest = { showSheet = false },
-            sheetState = sheetState,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
+            title = label,
+            endAction = {
+                TextButton(onClick = onReset) {
+                    Icon(vectorResource(Res.drawable.refresh_24px), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(Res.string.action_reset))
+                }
+            },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 40.dp, top = 8.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = 28.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-
-                    TextButton(onClick = onReset) {
-                        Icon(vectorResource(Res.drawable.refresh_24px), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(Res.string.action_reset))
-                    }
-                }
                 AdvancedColorPicker(
                     initialColor = currentColor,
                     onColorChanged = onColorChanged,
@@ -228,20 +209,25 @@ private fun ThemeModeSelector(
     onModeSelected: (AppThemeMode) -> Unit
 ) {
     val modes = AppThemeMode.entries
+    val tabs = modes.map { stringResource(it.labelRes) }
+    val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
+    val backdrop = LocalPageBackdrop.current
 
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        modes.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = selectedMode == mode,
-                onClick = { onModeSelected(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size)
-            ) {
-                Text(
-                    text = stringResource(mode.labelRes),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
+    if (backdrop != null) {
+        GlassSegmentedTabRow(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onSelect = { index -> modes.getOrNull(index)?.let(onModeSelected) },
+            backdrop = backdrop,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else {
+        MiuixTabRow(
+            tabs = tabs,
+            selectedTabIndex = selectedIndex,
+            onTabSelected = { index -> modes.getOrNull(index)?.let(onModeSelected) },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -253,7 +239,7 @@ private fun DynamicColorToggle(
     Surface(
         onClick = { onEnabledChange(!enabled) },
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+        color = MiuixTheme.colorScheme.surfaceContainer
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -263,7 +249,7 @@ private fun DynamicColorToggle(
                 Text(stringResource(Res.string.dynamic_color_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(Res.string.dynamic_color_desc), style = MaterialTheme.typography.bodySmall)
             }
-            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+            MiuixSwitch(checked = enabled, onCheckedChange = onEnabledChange)
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import com.xingheyuzhuan.shiguangschedule.ui.components.CourseTablePickerDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.NativeNumberPicker
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.action_cancel
@@ -80,34 +81,26 @@ fun IcsExportDialog(
     var showTablePicker by remember { mutableStateOf(false) }
 
     if (!showTablePicker) {
-        AlertDialog(
+        MiuixGlassDialog(
             onDismissRequest = onDismissRequest,
-            title = { Text(stringResource(Res.string.dialog_title_ics_export_settings)) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(stringResource(Res.string.label_select_alarm_time))
-                    Spacer(modifier = Modifier.height(16.dp))
-                    AlarmMinutesPicker(
-                        modifier = Modifier.width(150.dp),
-                        onValueSelected = { alarmMinutes = it },
-                        itemHeight = 48.dp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = { showTablePicker = true }) {
-                    Text(stringResource(Res.string.action_next_step))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissRequest) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
+            title = stringResource(Res.string.dialog_title_ics_export_settings),
+            confirmText = stringResource(Res.string.action_next_step),
+            onConfirm = { showTablePicker = true },
+            dismissText = stringResource(Res.string.action_cancel),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(stringResource(Res.string.label_select_alarm_time))
+                Spacer(modifier = Modifier.height(16.dp))
+                AlarmMinutesPicker(
+                    modifier = Modifier.width(150.dp),
+                    onValueSelected = { alarmMinutes = it },
+                    itemHeight = 48.dp
+                )
             }
-        )
+        }
     } else {
         CourseTablePickerDialog(
             title = stringResource(Res.string.dialog_title_select_export_table),

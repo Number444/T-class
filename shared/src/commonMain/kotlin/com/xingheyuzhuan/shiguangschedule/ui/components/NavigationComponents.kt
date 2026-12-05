@@ -3,8 +3,14 @@ package com.xingheyuzhuan.shiguangschedule.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -49,6 +55,7 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 
 private data class NavItemData(
     val label: String,
@@ -198,7 +205,12 @@ private fun CompactNavigation(
 ) {
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
-    val clearance = with(density) { barHeightPx.toDp() }
+    val navBarBottom = WindowInsets.navigationBars
+        .only(WindowInsetsSides.Bottom)
+        .asPaddingValues()
+        .calculateBottomPadding()
+    val barBottomPadding = (navBarBottom + 4.dp).coerceAtLeast(24.dp)
+    val clearance = with(density) { barHeightPx.toDp() } + barBottomPadding
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop {
         drawRect(surfaceColor)
@@ -243,10 +255,11 @@ private fun CompactNavigation(
             },
             backdrop = backdrop,
             visible = showNavigation,
-            defaultWindowInsetsPadding = true,
+            defaultWindowInsetsPadding = false,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 24.dp, vertical = 10.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = barBottomPadding)
+                .widthIn(max = 280.dp)
                 .onSizeChanged { barHeightPx = it.height },
         )
 
@@ -258,6 +271,8 @@ private fun CompactNavigation(
         ) {
             dropdownHostState.content?.invoke(this)
         }
+
+        MiuixPopupUtils.MiuixPopupHost()
     }
 }
 
@@ -296,8 +311,11 @@ private fun ExpandedNavigation(
             )
         },
         content = {
-            CompositionLocalProvider(LocalScaffoldPadding provides PaddingValues(0.dp)) {
-                content(PaddingValues())
+            Box(modifier = Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalScaffoldPadding provides PaddingValues(0.dp)) {
+                    content(PaddingValues())
+                }
+                MiuixPopupUtils.MiuixPopupHost()
             }
         },
     )

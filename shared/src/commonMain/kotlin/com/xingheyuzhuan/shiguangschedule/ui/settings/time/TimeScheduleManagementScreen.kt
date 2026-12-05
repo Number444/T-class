@@ -3,8 +3,7 @@ package com.xingheyuzhuan.shiguangschedule.ui.settings.time
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,23 +18,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TriStateCheckbox
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,7 +75,6 @@ import shiguangschedule.shared.generated.resources.title_exclusive_schedule
 import shiguangschedule.shared.generated.resources.title_schedule_management
 import shiguangschedule.shared.generated.resources.title_selected_items_count
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeScheduleManagementScreen(
     onBack: () -> Unit,
@@ -100,84 +97,55 @@ fun TimeScheduleManagementScreen(
         selectedKeys.clear()
     }
 
-    Scaffold(
-        topBar = {
+    MiuixSubPageScaffold(
+        title = if (isSelectionMode) {
+            stringResource(Res.string.title_selected_items_count, selectedKeys.size)
+        } else {
+            stringResource(Res.string.title_schedule_management)
+        },
+        onBack = { if (isSelectionMode) exitSelectionMode() else onBack() },
+        actions = {
             if (isSelectionMode) {
-                // 多选模式下的 TopAppBar
-                TopAppBar(
-                    title = {
-                        Text(
-                            stringResource(
-                                Res.string.title_selected_items_count,
-                                selectedKeys.size
-                            )
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { exitSelectionMode() }) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                                contentDescription = stringResource(Res.string.a11y_cancel_selection)
-                            )
-                        }
-                    },
-                    actions = {
-                        // 右上角批量删除入口
-                        IconButton(
-                            enabled = selectedKeys.isNotEmpty(),
-                            onClick = { showDeleteConfirmDialog = true }
-                        ) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.delete_24px),
-                                contentDescription = stringResource(Res.string.a11y_delete_selected),
-                                tint = if (selectedKeys.isNotEmpty()) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            )
-                        }
-                    }
-                )
+                IconButton(
+                    enabled = selectedKeys.isNotEmpty(),
+                    onClick = { showDeleteConfirmDialog = true }
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.delete_24px),
+                        contentDescription = stringResource(Res.string.a11y_delete_selected),
+                        tint = if (selectedKeys.isNotEmpty()) MaterialTheme.colorScheme.error
+                        else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    )
+                }
             } else {
-                // 常规模式下的 TopAppBar
-                TopAppBar(
-                    title = { Text(stringResource(Res.string.title_schedule_management)) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                                contentDescription = stringResource(Res.string.a11y_back)
-                            )
-                        }
-                    },
-                    actions = {
-                        Box {
-                            IconButton(onClick = { showAddMenu = true }) {
-                                Icon(
-                                    imageVector = vectorResource(Res.drawable.add_24px),
-                                    contentDescription = stringResource(Res.string.a11y_add_schedule_scheme)
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showAddMenu,
-                                onDismissRequest = { showAddMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(Res.string.action_add_public_schedule)) },
-                                    onClick = {
-                                        showAddMenu = false
-                                        onEditSingleSchedule(null, true, null)
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(Res.string.action_add_combo_schedule)) },
-                                    onClick = {
-                                        showAddMenu = false
-                                        onEditComboSchedule(null, null)
-                                    }
-                                )
-                            }
-                        }
+                Box {
+                    IconButton(onClick = { showAddMenu = true }) {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.add_24px),
+                            contentDescription = stringResource(Res.string.a11y_add_schedule_scheme),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
                     }
-                )
+                    DropdownMenu(
+                        expanded = showAddMenu,
+                        onDismissRequest = { showAddMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.action_add_public_schedule)) },
+                            onClick = {
+                                showAddMenu = false
+                                onEditSingleSchedule(null, true, null)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.action_add_combo_schedule)) },
+                            onClick = {
+                                showAddMenu = false
+                                onEditComboSchedule(null, null)
+                            }
+                        )
+                    }
+                }
             }
         }
     ) { paddingValues ->
@@ -190,7 +158,7 @@ fun TimeScheduleManagementScreen(
             ) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
+            return@MiuixSubPageScaffold
         }
 
         LazyColumn(
@@ -257,42 +225,23 @@ fun TimeScheduleManagementScreen(
 
         // 删除确认弹窗
         if (showDeleteConfirmDialog) {
-            AlertDialog(
+            MiuixGlassDialog(
                 onDismissRequest = { showDeleteConfirmDialog = false },
-                title = { Text(stringResource(Res.string.confirm_delete)) },
-                text = {
-                    Text(
-                        stringResource(
-                            Res.string.dialog_msg_confirm_delete_schedules,
-                            selectedKeys.size
-                        )
-                    )
+                title = stringResource(Res.string.confirm_delete),
+                summary = stringResource(Res.string.dialog_msg_confirm_delete_schedules, selectedKeys.size),
+                confirmText = stringResource(Res.string.a11y_delete),
+                confirmDestructive = true,
+                onConfirm = {
+                    showDeleteConfirmDialog = false
+                    viewModel.deleteSchedules(selectedKeys.toSet())
+                    exitSelectionMode()
                 },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showDeleteConfirmDialog = false
-                            viewModel.deleteSchedules(selectedKeys.toSet())
-                            exitSelectionMode()
-                        }
-                    ) {
-                        Text(
-                            stringResource(Res.string.a11y_delete),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                        Text(stringResource(Res.string.action_cancel))
-                    }
-                }
+                dismissText = stringResource(Res.string.action_cancel),
             )
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScheduleCard(
     item: TimeScheduleItemUiModel,
@@ -304,11 +253,17 @@ private fun ScheduleCard(
     onCopy: () -> Unit
 ) {
     val isExclusive = item.type == ScheduleType.EXCLUSIVE
+    val shape = RoundedCornerShape(16.dp)
 
-    Card(
+    MiuixCard(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isSelectionMode && isExclusive) 0.5f else 1.0f)
+            .then(
+                if (isSelectionMode && isMultiSelected) {
+                    Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
+                } else Modifier
+            )
             .combinedClickable(
                 onClick = {
                     if (isSelectionMode && isExclusive) return@combinedClickable
@@ -319,18 +274,14 @@ private fun ScheduleCard(
                     onLongClick()
                 }
             ),
-        colors = CardDefaults.cardColors(
-            containerColor = if (item.isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(
+            color = if (item.isSelected) {
+                MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                MiuixTheme.colorScheme.surfaceContainer
             }
         ),
-        border = if (isSelectionMode && isMultiSelected) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        }
     ) {
         Row(
             modifier = Modifier

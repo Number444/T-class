@@ -23,18 +23,14 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -142,7 +138,6 @@ fun ColorIndicatorSection(
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeekSelectorBottomSheet(
     totalWeeks: Int,
@@ -150,11 +145,6 @@ fun WeekSelectorBottomSheet(
     onDismissRequest: () -> Unit,
     onConfirm: (Set<Int>) -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modalBottomSheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
     var tempSelectedWeeks by remember { mutableStateOf(selectedWeeks) }
     val titleSelectWeeks = stringResource(Res.string.title_select_weeks)
     val actionSelectAll = stringResource(Res.string.action_select_all)
@@ -163,22 +153,16 @@ fun WeekSelectorBottomSheet(
     val actionCancel = stringResource(Res.string.action_cancel)
     val actionConfirm = stringResource(Res.string.action_confirm)
 
-    ModalBottomSheet(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = modalBottomSheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        title = titleSelectWeeks,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                .padding(start = 8.dp, end = 8.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = titleSelectWeeks,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
 
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 48.dp),
@@ -262,9 +246,7 @@ fun WeekSelectorBottomSheet(
                 Button(
                     onClick = {
                         onConfirm(tempSelectedWeeks)
-                        coroutineScope.launch { modalBottomSheetState.hide() }.invokeOnCompletion {
-                            if (!modalBottomSheetState.isVisible) onDismissRequest()
-                        }
+                        onDismissRequest()
                     },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -275,7 +257,6 @@ fun WeekSelectorBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ColorPickerBottomSheet(
     colorMaps: List<DualColor>,
@@ -284,11 +265,6 @@ fun ColorPickerBottomSheet(
     onDismissRequest: () -> Unit,
     onConfirm: (colorIndex: Int, applyToAll: Boolean) -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modalBottomSheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
     var tempSelectedIndex by remember { mutableIntStateOf(selectedIndex) }
     var applyToAll by remember { mutableStateOf(false) }
 
@@ -296,22 +272,16 @@ fun ColorPickerBottomSheet(
     val actionCancel = stringResource(Res.string.action_cancel)
     val actionConfirm = stringResource(Res.string.action_confirm)
 
-    ModalBottomSheet(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = modalBottomSheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        title = stringResource(Res.string.title_select_color),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 40.dp),
+                .padding(start = 12.dp, end = 12.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(Res.string.title_select_color),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(6),
@@ -379,9 +349,7 @@ fun ColorPickerBottomSheet(
                 Button(
                     onClick = {
                         onConfirm(tempSelectedIndex, applyToAll)
-                        coroutineScope.launch { modalBottomSheetState.hide() }.invokeOnCompletion {
-                            if (!modalBottomSheetState.isVisible) onDismissRequest()
-                        }
+                        onDismissRequest()
                     },
                     modifier = Modifier.weight(1f)
                 ) {

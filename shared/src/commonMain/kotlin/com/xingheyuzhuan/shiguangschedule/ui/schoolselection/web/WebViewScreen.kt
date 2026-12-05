@@ -20,12 +20,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -178,26 +179,33 @@ fun WebViewScreen(
         }
     }
 
-    Scaffold(
+    MiuixScaffold(
+        containerColor = MiuixTheme.colorScheme.surface,
+        popupHost = {},
         contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MiuixTheme.colorScheme.surface,
+                    scrolledContainerColor = MiuixTheme.colorScheme.surface,
+                ),
                 navigationIcon = {
                     IconButton(onClick = handleBackAction) {
                         Icon(
                             vectorResource(Res.drawable.arrow_back_24px),
                             contentDescription = stringResource(
                                 if (isEditingUrl) Res.string.a11y_cancel_editing else Res.string.a11y_back
-                            )
+                            ),
+                            tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
                 title = {
                     if (isEditingUrl) {
-                        OutlinedTextField(
+                        MiuixTextField(
                             value = inputUrl,
                             onValueChange = { inputUrl = it },
-                            placeholder = { Text(stringResource(Res.string.placeholder_enter_url_full)) },
+                            placeholder = stringResource(Res.string.placeholder_enter_url_full),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(
                                 onGo = {
@@ -206,14 +214,6 @@ fun WebViewScreen(
                             ),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent,
-                                errorBorderColor = Color.Transparent,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            ),
-                            textStyle = MaterialTheme.typography.bodyLarge,
                         )
                     } else {
                         Text(
@@ -297,7 +297,7 @@ fun WebViewScreen(
                                     },
                                     leadingIcon = { Icon(vectorResource(Res.drawable.build_24px), contentDescription = stringResource(Res.string.a11y_devtools)) },
                                     text = { Text(stringResource(Res.string.item_devtools_debug)) },
-                                    trailingIcon = { Switch(checked = isDevToolsEnabled, onCheckedChange = null) }
+                                    trailingIcon = { MiuixSwitch(checked = isDevToolsEnabled, onCheckedChange = null) }
                                 )
                             }
                         }

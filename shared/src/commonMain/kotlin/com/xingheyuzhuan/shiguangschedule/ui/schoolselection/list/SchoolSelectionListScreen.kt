@@ -27,13 +27,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import com.xingheyuzhuan.shiguangschedule.ui.components.LocalPageBackdrop
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -112,105 +116,117 @@ fun SchoolSelectionListScreen(
     }
 
     val placeholderText = stringResource(Res.string.search_hint_school)
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop {
+        drawRect(surfaceColor)
+        drawContent()
+    }
 
-    Scaffold(
-        modifier = Modifier.semantics { isTraversalGroup = true },
-        contentWindowInsets = WindowInsets.safeDrawing.only(
-            WindowInsetsSides.Top + WindowInsetsSides.Horizontal
-        ),
-        topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                        contentDescription = stringResource(Res.string.a11y_back)
-                    )
-                }
-
-                Surface(
+    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        MiuixScaffold(
+            modifier = Modifier.semantics { isTraversalGroup = true },
+            containerColor = surfaceColor,
+            popupHost = {},
+            contentWindowInsets = WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+            ),
+            topBar = {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp)
-                        .semantics { traversalIndex = 0f },
-                    shape = SearchBarDefaults.inputFieldShape,
-                    color = SearchBarDefaults.colors().containerColor
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SearchBarDefaults.InputField(
-                        query = textFieldState.text.toString(),
-                        onQueryChange = { newText ->
-                            textFieldState.clearText()
-                            textFieldState.edit { append(newText) }
-                        },
-                        onSearch = { focusManager.clearFocus() },
-                        expanded = false,
-                        onExpandedChange = {},
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(placeholderText)
-                        },
-                        trailingIcon = {
-                            if (textFieldState.text.isNotEmpty()) {
-                                IconButton(onClick = { textFieldState.clearText() }) {
-                                    Icon(
-                                        imageVector = vectorResource(Res.drawable.close_24px),
-                                        contentDescription = stringResource(Res.string.a11y_clear_search)
-                                    )
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
+                            contentDescription = stringResource(Res.string.a11y_back),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp)
+                            .semantics { traversalIndex = 0f },
+                        shape = SearchBarDefaults.inputFieldShape,
+                        color = MiuixTheme.colorScheme.surfaceContainer
+                    ) {
+                        SearchBarDefaults.InputField(
+                            query = textFieldState.text.toString(),
+                            onQueryChange = { newText ->
+                                textFieldState.clearText()
+                                textFieldState.edit { append(newText) }
+                            },
+                            onSearch = { focusManager.clearFocus() },
+                            expanded = false,
+                            onExpandedChange = {},
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = {
+                                Text(placeholderText)
+                            },
+                            trailingIcon = {
+                                if (textFieldState.text.isNotEmpty()) {
+                                    IconButton(onClick = { textFieldState.clearText() }) {
+                                        Icon(
+                                            imageVector = vectorResource(Res.drawable.close_24px),
+                                            contentDescription = stringResource(Res.string.a11y_clear_search)
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    )
-                }
+                        )
+                    }
 
-                IconButton(
-                    onClick = { onNavigate(Destination.UpdateRepo) },
-                    modifier = Modifier.padding(start = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = vectorResource(Res.drawable.update_24px),
-                        contentDescription = stringResource(Res.string.title_update_repo_screen)
-                    )
+                    IconButton(
+                        onClick = { onNavigate(Destination.UpdateRepo) },
+                        modifier = Modifier.padding(start = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.update_24px),
+                            contentDescription = stringResource(Res.string.title_update_repo_screen),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
                 }
             }
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            CategoryTabs(
-                selectedCategory = selectedCategory,
-                onCategorySelected = { category ->
-                    viewModel.updateSelectedCategory(category)
-                },
-                displayCategories = viewModel.displayCategories
-            )
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .padding(paddingValues)
+            ) {
+                CategoryTabs(
+                    selectedCategory = selectedCategory,
+                    onCategorySelected = { category ->
+                        viewModel.updateSelectedCategory(category)
+                    },
+                    displayCategories = viewModel.displayCategories
+                )
 
-            SchoolContent(
-                isLoading = isLoading,
-                filteredSchools = filteredSchools,
-                selectedCategory = selectedCategory,
-                schoolHistory = schoolHistory,
-                searchQuery = searchQuery,
-                onClearHistory = { viewModel.clearHistory(it) },
-                onSchoolSelected = { school, category ->
-                    viewModel.saveLastSchool(school)
-                    onNavigate(
-                        Destination.AdapterSelection(
-                            schoolId = school.id,
-                            schoolName = school.name,
-                            categoryNumber = category.value,
-                            resourceFolder = school.resource_folder
+                SchoolContent(
+                    isLoading = isLoading,
+                    filteredSchools = filteredSchools,
+                    selectedCategory = selectedCategory,
+                    schoolHistory = schoolHistory,
+                    searchQuery = searchQuery,
+                    onClearHistory = { viewModel.clearHistory(it) },
+                    onSchoolSelected = { school, category ->
+                        viewModel.saveLastSchool(school)
+                        onNavigate(
+                            Destination.AdapterSelection(
+                                schoolId = school.id,
+                                schoolName = school.name,
+                                categoryNumber = category.value,
+                                resourceFolder = school.resource_folder
+                            )
                         )
-                    )
-                }
-            )
+                    }
+                )
+            }
         }
     }
 }
@@ -393,29 +409,28 @@ fun CategoryTabs(
     }
 
     val selectedIndex = displayCategories.indexOf(selectedCategory).coerceAtLeast(0)
+    val tabs = displayCategories.map { getDisplayName(it) }
+    val backdrop = LocalPageBackdrop.current
 
-    PrimaryTabRow(
-        selectedTabIndex = selectedIndex,
-        modifier = Modifier.fillMaxWidth(),
-        indicator = {
-            TabRowDefaults.PrimaryIndicator(
-                modifier = Modifier.tabIndicatorOffset(selectedIndex),
-                width = 24.dp,
-            )
-        }
-    ) {
-        displayCategories.forEachIndexed { index, category ->
-            Tab(
-                selected = index == selectedIndex,
-                onClick = { onCategorySelected(category) },
-                text = {
-                    Text(
-                        text = getDisplayName(category),
-                        fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
-            )
-        }
+    if (backdrop != null) {
+        GlassSegmentedTabRow(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onSelect = { index -> displayCategories.getOrNull(index)?.let(onCategorySelected) },
+            backdrop = backdrop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    } else {
+        MiuixTabRow(
+            tabs = tabs,
+            selectedTabIndex = selectedIndex,
+            onTabSelected = { index -> displayCategories.getOrNull(index)?.let(onCategorySelected) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
     }
 }
 

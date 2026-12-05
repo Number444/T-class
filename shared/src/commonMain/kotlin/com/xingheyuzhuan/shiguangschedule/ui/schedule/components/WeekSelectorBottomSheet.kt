@@ -13,12 +13,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -27,9 +22,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import org.jetbrains.compose.resources.stringResource
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.title_select_week
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 周选择器底部动作条。
@@ -39,7 +36,6 @@ import shiguangschedule.shared.generated.resources.title_select_week
  * @param onWeekSelected 当用户选择周次时触发的回调。
  * @param onDismissRequest 当底部动作条被关闭时触发的回调。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeekSelectorBottomSheet(
     totalWeeks: Int,
@@ -58,25 +54,16 @@ fun WeekSelectorBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        )
+        title = stringResource(Res.string.title_select_week),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 32.dp),
+                .padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(Res.string.title_select_week),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(16.dp)
-            )
-
             // 网格状的周次选择器
             LazyVerticalGrid(
                 modifier = Modifier
@@ -84,7 +71,7 @@ fun WeekSelectorBottomSheet(
                     .padding(vertical = 8.dp),
                 columns = GridCells.Adaptive(minSize = 60.dp),
                 state = gridState,
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -95,19 +82,19 @@ fun WeekSelectorBottomSheet(
 
                     // 根据周次状态决定颜色
                     val backgroundColor = when {
-                        isSelectedWeek -> MaterialTheme.colorScheme.primary
-                        isCurrentWeek -> MaterialTheme.colorScheme.primaryContainer
+                        isSelectedWeek -> MiuixTheme.colorScheme.primary
+                        isCurrentWeek -> MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
                         else -> Color.Transparent
                     }
                     val textColor = when {
-                        isSelectedWeek -> MaterialTheme.colorScheme.onPrimary
-                        isCurrentWeek -> MaterialTheme.colorScheme.onPrimaryContainer
-                        else -> MaterialTheme.colorScheme.onSurface
+                        isSelectedWeek -> MiuixTheme.colorScheme.onPrimary
+                        isCurrentWeek -> MiuixTheme.colorScheme.primary
+                        else -> MiuixTheme.colorScheme.onSurface
                     }
 
                     Box(
                         modifier = Modifier
-                            .height(32.dp)
+                            .height(34.dp)
                             .clip(CircleShape)
                             .background(backgroundColor)
                             .clickable { onWeekSelected(weekNumber) }

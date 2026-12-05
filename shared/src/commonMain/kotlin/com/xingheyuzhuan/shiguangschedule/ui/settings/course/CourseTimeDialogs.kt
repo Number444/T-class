@@ -10,14 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,7 +47,6 @@ import shiguangschedule.shared.generated.resources.week_days_full_names
 /**
  * 节次时间选择底部弹窗 (节次模式)
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseTimePickerBottomSheet(
     selectedDay: Int,
@@ -63,32 +58,22 @@ fun CourseTimePickerBottomSheet(
     timeSlots: List<TimeSlot>,
     onDismissRequest: () -> Unit
 ) {
-    val modalBottomSheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
-
     var tempSelectedDay by remember { mutableIntStateOf(selectedDay) }
     var tempStartSection by remember { mutableIntStateOf(startSection) }
     var tempEndSection by remember { mutableIntStateOf(endSection) }
 
     val timeInvalidText = stringResource(Res.string.toast_time_invalid)
 
-    ModalBottomSheet(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = modalBottomSheetState
+        title = stringResource(Res.string.title_select_time),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(Res.string.title_select_time),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -142,7 +127,6 @@ fun CourseTimePickerBottomSheet(
 /**
  * 自定义时间模式：4滚轮时间范围选择底部弹窗
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomTimeRangePickerBottomSheet(
     initialStartTime: String,
@@ -150,12 +134,6 @@ fun CustomTimeRangePickerBottomSheet(
     onDismissRequest: () -> Unit,
     onTimeRangeSelected: (startTime: String, endTime: String) -> Unit
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
-    val scope = rememberCoroutineScope()
-
     val confirmText = stringResource(Res.string.action_confirm)
     val titleText = stringResource(Res.string.label_custom_time)
     val startTimeLabel = stringResource(Res.string.label_start_time)
@@ -177,21 +155,16 @@ fun CustomTimeRangePickerBottomSheet(
     val hours = remember { (0..23).map { it.toString().padStart(2, '0') } }
     val minutes = remember { (0..59).map { it.toString().padStart(2, '0') } }
 
-    ModalBottomSheet(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState
+        title = titleText,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = titleText,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -278,7 +251,7 @@ fun CustomTimeRangePickerBottomSheet(
                         val startStr = "${sH.toString().padStart(2, '0')}:${sM.toString().padStart(2, '0')}"
                         val endStr = "${eH.toString().padStart(2, '0')}:${eM.toString().padStart(2, '0')}"
                         onTimeRangeSelected(startStr, endStr)
-                        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
+                        onDismissRequest()
                     }
                 }
             ) {
@@ -300,27 +273,21 @@ fun DayPickerDialog(
 ) {
     var tempSelectedDay by remember { mutableIntStateOf(selectedDay) }
 
-    Dialog(onDismissRequest = onDismissRequest) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
+    MiuixGlassDialog(
+        onDismissRequest = onDismissRequest,
+        title = stringResource(Res.string.label_day_of_week),
+        confirmText = stringResource(Res.string.action_confirm),
+        onConfirm = {
+            onDaySelected(tempSelectedDay)
+            onDismissRequest()
+        },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = stringResource(Res.string.label_day_of_week), style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(16.dp))
-                DayPicker(selectedDay = tempSelectedDay, onDaySelected = { tempSelectedDay = it })
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.action_cancel)) }
-                    Button(onClick = {
-                        onDaySelected(tempSelectedDay)
-                        onDismissRequest()
-                    }) { Text(stringResource(Res.string.action_confirm)) }
-                }
-            }
+            DayPicker(selectedDay = tempSelectedDay, onDaySelected = { tempSelectedDay = it })
         }
     }
 }

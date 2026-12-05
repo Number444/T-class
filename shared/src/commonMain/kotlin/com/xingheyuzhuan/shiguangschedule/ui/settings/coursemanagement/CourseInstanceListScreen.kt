@@ -13,16 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,7 +67,6 @@ import shiguangschedule.shared.generated.resources.week_days_full_names
  * @param onNavigateBack 导航回上一级
  * @param onNavigate 用于在 Composable 内部处理 FAB 和卡片点击时的导航。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseInstanceListScreen(
     courseName: String,
@@ -102,58 +101,59 @@ fun CourseInstanceListScreen(
         onNavigate(Destination.AddEditCourse(courseId = courseId))
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (isSelectionMode) {
-                            stringResource(Res.string.title_selected_items_count, selectedCourseIds.size)
-                        } else {
-                            courseName
-                        }
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = if (isSelectionMode) viewModel::toggleSelectionMode else onNavigateBack) {
-                        Icon(
-                            if (isSelectionMode) vectorResource(Res.drawable.close_24px) else vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = null
-                        )
-                    }
-                },
-                actions = {
-                    if (isSelectionMode) {
-                        val totalCount = courseInstances.size
-                        val selectedCount = selectedCourseIds.size
-                        val isAllSelected = totalCount > 0 && selectedCount == totalCount
+    MiuixSubPageScaffold(
+        title = if (isSelectionMode) {
+            stringResource(Res.string.title_selected_items_count, selectedCourseIds.size)
+        } else {
+            courseName
+        },
+        onBack = if (isSelectionMode) viewModel::toggleSelectionMode else onNavigateBack,
+        navigationIcon = {
+            IconButton(
+                onClick = if (isSelectionMode) viewModel::toggleSelectionMode else onNavigateBack,
+                modifier = Modifier.padding(start = 4.dp)
+            ) {
+                Icon(
+                    if (isSelectionMode) vectorResource(Res.drawable.close_24px) else vectorResource(Res.drawable.arrow_back_24px),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
+        },
+        actions = {
+            if (isSelectionMode) {
+                val totalCount = courseInstances.size
+                val selectedCount = selectedCourseIds.size
+                val isAllSelected = totalCount > 0 && selectedCount == totalCount
 
-                        IconButton(onClick = viewModel::toggleSelectAll, enabled = totalCount > 0) {
-                            val selectAllStringRes = if (isAllSelected) Res.string.action_deselect_all else Res.string.action_select_all
-                            Icon(vectorResource(Res.drawable.done_all_24px), contentDescription = stringResource(selectAllStringRes))
-                        }
-
-                        IconButton(onClick = {
-                            scope.launch { viewModel.deleteSelectedCourses() }
-                        }, enabled = selectedCount > 0) {
-                            Icon(vectorResource(Res.drawable.delete_24px), contentDescription = null)
-                        }
-                    }
-
-                    IconButton(
-                        onClick = viewModel::toggleSelectionMode,
-                        enabled = courseInstances.isNotEmpty() || isSelectionMode
-                    ) {
-                        val descriptionRes = if (isSelectionMode) Res.string.a11y_exit_selection_mode else Res.string.a11y_enter_selection_mode
-                        Icon(vectorResource(Res.drawable.menu_open_24px), contentDescription = stringResource(descriptionRes))
-                    }
+                IconButton(onClick = viewModel::toggleSelectAll, enabled = totalCount > 0) {
+                    val selectAllStringRes = if (isAllSelected) Res.string.action_deselect_all else Res.string.action_select_all
+                    Icon(vectorResource(Res.drawable.done_all_24px), contentDescription = stringResource(selectAllStringRes), tint = MiuixTheme.colorScheme.onBackground)
                 }
-            )
+
+                IconButton(onClick = {
+                    scope.launch { viewModel.deleteSelectedCourses() }
+                }, enabled = selectedCount > 0) {
+                    Icon(vectorResource(Res.drawable.delete_24px), contentDescription = null, tint = MiuixTheme.colorScheme.onBackground)
+                }
+            }
+
+            IconButton(
+                onClick = viewModel::toggleSelectionMode,
+                enabled = courseInstances.isNotEmpty() || isSelectionMode
+            ) {
+                val descriptionRes = if (isSelectionMode) Res.string.a11y_exit_selection_mode else Res.string.a11y_enter_selection_mode
+                Icon(vectorResource(Res.drawable.menu_open_24px), contentDescription = stringResource(descriptionRes), tint = MiuixTheme.colorScheme.onBackground)
+            }
         },
         floatingActionButton = {
             if (!isSelectionMode) {
-                FloatingActionButton(onClick = onNavigateToAddNewCourse) {
-                    Icon(vectorResource(Res.drawable.add_24px), contentDescription = stringResource(Res.string.action_add))
+                MiuixGlassFab(onClick = onNavigateToAddNewCourse) {
+                    Icon(
+                        vectorResource(Res.drawable.add_24px),
+                        contentDescription = stringResource(Res.string.action_add),
+                        tint = MiuixTheme.colorScheme.onBackground,
+                    )
                 }
             }
         }
@@ -216,17 +216,14 @@ fun CourseInstanceCard(
     val weekDays = stringArrayResource(Res.array.week_days_full_names)
     val dayName = weekDays.getOrElse(course.day - 1) { "?" }
 
-    // 卡片颜色：始终使用课程颜色作为背景
-    val cardColors = CardDefaults.cardColors(
-        containerColor = courseBackgroundColor,
-        contentColor = MaterialTheme.colorScheme.onSurface
-    )
+    val cardShape = RoundedCornerShape(16.dp)
 
-    val cardShape = MaterialTheme.shapes.medium
-
-    Card(
-        shape = cardShape,
-        colors = cardColors,
+    MiuixCard(
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(
+            color = courseBackgroundColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
         modifier = Modifier
             .height(IntrinsicSize.Max)
             .clip(cardShape)
@@ -236,7 +233,7 @@ fun CourseInstanceCard(
             )
             .then(
                 if (isSelected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, cardShape)
+                    Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, cardShape)
                 } else Modifier
             )
     ) {

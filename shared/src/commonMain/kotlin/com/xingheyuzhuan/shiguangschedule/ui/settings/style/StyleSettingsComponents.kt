@@ -27,24 +27,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,29 +143,17 @@ fun SettingsListContent(
     var showResetDialog by remember { mutableStateOf(false) }
 
     if (showResetDialog) {
-        AlertDialog(
+        MiuixGlassDialog(
             onDismissRequest = { showResetDialog = false },
-            title = { Text(stringResource(Res.string.dialog_reset_title)) },
-            text = { Text(stringResource(Res.string.dialog_reset_message)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.resetStyleSettings()
-                        showResetDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Text(stringResource(Res.string.action_confirm))
-                }
+            title = stringResource(Res.string.dialog_reset_title),
+            summary = stringResource(Res.string.dialog_reset_message),
+            confirmText = stringResource(Res.string.action_confirm),
+            confirmDestructive = true,
+            onConfirm = {
+                viewModel.resetStyleSettings()
+                showResetDialog = false
             },
-            dismissButton = {
-                TextButton(onClick = { showResetDialog = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            }
+            dismissText = stringResource(Res.string.action_cancel),
         )
     }
 
@@ -526,7 +509,6 @@ fun WallpaperItem(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ColorPickerItem(
     label: String,
@@ -535,10 +517,6 @@ fun ColorPickerItem(
     onReset: () -> Unit
 ) {
     var showSheet by remember { mutableStateOf(false) }
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
 
     Row(
         modifier = Modifier
@@ -569,33 +547,26 @@ fun ColorPickerItem(
     }
 
     if (showSheet) {
-        ModalBottomSheet(
+        MiuixGlassBottomSheet(
             onDismissRequest = { showSheet = false },
-            sheetState = sheetState,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
+            title = label,
+            endAction = {
+                TextButton(onClick = {
+                    onReset()
+                    showSheet = false
+                }) {
+                    Icon(vectorResource(Res.drawable.refresh_24px), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(Res.string.action_reset))
+                }
+            },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 40.dp, top = 8.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = 28.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-
-                    TextButton(onClick = {
-                        onReset()
-                        showSheet = false
-                    }) {
-                        Icon(vectorResource(Res.drawable.refresh_24px), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(Res.string.action_reset))
-                    }
-                }
                 val pickerInitialColor = currentColor ?: MaterialTheme.colorScheme.primary
 
                 AdvancedColorPicker(

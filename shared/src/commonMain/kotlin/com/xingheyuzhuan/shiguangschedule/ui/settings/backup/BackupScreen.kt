@@ -16,22 +16,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,7 +38,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.tool.FileManagerCallbacks
 import com.xingheyuzhuan.shiguangschedule.tool.rememberFileManager
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.SettingsGroupCard
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsIcon
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsRow
@@ -318,50 +312,40 @@ fun TargetSelectionDialog(
 ) {
     var selectedTarget by remember { mutableStateOf(BackupTarget.entries.first()) }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                BackupTarget.entries.forEach { target ->
-                    val isSelected = target == selectedTarget
+        title = title,
+        confirmText = stringResource(Res.string.action_confirm),
+        onConfirm = { onTargetSelected(selectedTarget) },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            BackupTarget.entries.forEach { target ->
+                val isSelected = target == selectedTarget
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedTarget = target }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = { selectedTarget = target }
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(target.stringRes),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedTarget = target }
+                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = { selectedTarget = target }
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(target.stringRes),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel))
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onTargetSelected(selectedTarget) }
-            ) {
-                Text(stringResource(Res.string.action_confirm))
-            }
         }
-    )
+    }
 }
 
 @Composable
@@ -376,69 +360,51 @@ fun WebDavConfigDialog(
     var inputPassword by remember { mutableStateOf("") }
     var inputRootPath by remember { mutableStateOf(state.rootPath) }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.dialog_title_config_webdav)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = inputUrl,
-                    onValueChange = { inputUrl = it },
-                    label = { Text(stringResource(Res.string.label_webdav_url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = inputUsername,
-                    onValueChange = { inputUsername = it },
-                    label = { Text(stringResource(Res.string.label_webdav_account)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = inputPassword,
-                    onValueChange = { inputPassword = it },
-                    label = {
-                        Text(
-                            if (state.hasSavedPassword) stringResource(Res.string.label_webdav_pwd_saved)
-                            else stringResource(Res.string.label_webdav_pwd_empty)
-                        )
-                    },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = inputRootPath,
-                    onValueChange = { inputRootPath = it },
-                    label = { Text(stringResource(Res.string.label_webdav_path)) },
-                    supportingText = { Text(stringResource(Res.string.desc_webdav_path_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        title = stringResource(Res.string.dialog_title_config_webdav),
+        confirmText = if (state.isTesting) stringResource(Res.string.title_loading)
+        else stringResource(Res.string.action_confirm),
+        confirmEnabled = !state.isTesting,
+        onConfirm = { onSave(inputUrl, inputUsername, inputPassword, inputRootPath) },
+        dismissText = stringResource(Res.string.action_reset),
+        onDismissButtonClick = {
+            onDisconnect()
+            onDismiss()
         },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(inputUrl, inputUsername, inputPassword, inputRootPath) },
-                enabled = !state.isTesting
-            ) {
-                Text(
-                    if (state.isTesting) stringResource(Res.string.title_loading)
-                    else stringResource(Res.string.action_confirm)
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                onDisconnect()
-                onDismiss()
-            }) {
-                Text(
-                    text = stringResource(Res.string.action_reset),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MiuixTextField(
+                value = inputUrl,
+                onValueChange = { inputUrl = it },
+                label = stringResource(Res.string.label_webdav_url),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            MiuixTextField(
+                value = inputUsername,
+                onValueChange = { inputUsername = it },
+                label = stringResource(Res.string.label_webdav_account),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            MiuixTextField(
+                value = inputPassword,
+                onValueChange = { inputPassword = it },
+                label = if (state.hasSavedPassword) stringResource(Res.string.label_webdav_pwd_saved)
+                else stringResource(Res.string.label_webdav_pwd_empty),
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            MiuixTextField(
+                value = inputRootPath,
+                onValueChange = { inputRootPath = it },
+                label = stringResource(Res.string.label_webdav_path),
+                supportingText = stringResource(Res.string.desc_webdav_path_hint),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-    )
+    }
 }

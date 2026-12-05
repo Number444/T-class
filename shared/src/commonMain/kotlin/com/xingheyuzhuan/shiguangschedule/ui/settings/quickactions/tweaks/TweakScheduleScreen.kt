@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -25,13 +23,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -147,25 +148,18 @@ fun TweakScheduleScreen(
         }
     }
 
-    Scaffold(
+    MiuixSubPageScaffold(
+        title = titleTweakSchedule,
+        onBack = onBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text(titleTweakSchedule) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = a11yBack
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.moveCourses() }) {
-                        Icon(imageVector = vectorResource(Res.drawable.check_24px), contentDescription = a11ySaveTweak)
-                    }
-                }
-            )
+        actions = {
+            IconButton(onClick = { viewModel.moveCourses() }) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.check_24px),
+                    contentDescription = a11ySaveTweak,
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
         }
     ) { paddingValues ->
         LazyColumn(
@@ -398,62 +392,51 @@ private fun WorkdayQuickPickerDialog(
     onDateSelected: (LocalDate) -> Unit,
     onOpenFullDatePicker: () -> Unit
 ) {
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismissRequest,
-        title = {
-            Text(
-                text = stringResource(Res.string.dialog_title_select_workday),
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(workdays) { holiday ->
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "${holiday.name}:",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.align(Alignment.CenterVertically)
+        title = stringResource(Res.string.dialog_title_select_workday),
+        confirmText = stringResource(Res.string.action_custom_date),
+        onConfirm = onOpenFullDatePicker,
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 320.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(workdays) { holiday ->
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "${holiday.name}:",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+
+                    holiday.dates.sorted().forEach { date ->
+                        val isSelected = date == toDate
+                        val labelText = "${date.year}/${date.month.number}/${date.day}"
+
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onDateSelected(date) },
+                            label = {
+                                Text(
+                                    text = labelText,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                         )
-
-                        holiday.dates.sorted().forEach { date ->
-                            val isSelected = date == toDate
-                            val labelText = "${date.year}/${date.month.number}/${date.day}"
-
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onDateSelected(date) },
-                                label = {
-                                    Text(
-                                        text = labelText,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
-                            )
-                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onOpenFullDatePicker) {
-                Text(stringResource(Res.string.action_custom_date))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(Res.string.action_cancel))
-            }
         }
-    )
+    }
 }
 @Composable
 private fun TweakModeSelector(currentMode: TweakMode, onModeSelected: (TweakMode) -> Unit) {
@@ -493,7 +476,11 @@ fun CourseDisplayCard(title: String, courses: List<CourseWithWeeks>, modifier: M
     val sectionFormatRes = Res.string.course_time_day_section_details_tweak
     val customTimeFormatRes = Res.string.course_time_day_time_details_tweak
 
-    Card(modifier = modifier) {
+    MiuixCard(
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = title, style = MaterialTheme.typography.titleLarge)
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp)) {

@@ -10,21 +10,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberBottomSheetState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,7 +71,6 @@ import shiguangschedule.shared.generated.resources.toast_slot_removed_unsaved
 /**
  * 单个作息方案编辑界面（包括公共作息与专属作息）
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SingleScheduleEditScreen(
     tableId: String?,
@@ -184,60 +179,48 @@ fun SingleScheduleEditScreen(
     val toastSlotModifiedUnsaved = stringResource(Res.string.toast_slot_modified_unsaved)
     val toastSlotAddedUnsaved = stringResource(Res.string.toast_slot_added_unsaved)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (uiState.isPublic) stringResource(Res.string.title_edit_public_schedule)
-                        else stringResource(Res.string.title_edit_exclusive_schedule)
+    MiuixSubPageScaffold(
+        title = if (uiState.isPublic) stringResource(Res.string.title_edit_public_schedule)
+        else stringResource(Res.string.title_edit_exclusive_schedule),
+        onBack = handleBackPress,
+        actions = {
+            IconButton(onClick = {
+                editingTimeSlot = null
+                showEditBottomSheet = true
+            }) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.add_24px),
+                    contentDescription = a11yAddTimeSlot,
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
+            IconButton(
+                onClick = {
+                    val sortedAndNumberedSlots = localTimeSlots
+                        .sortedBy { parseLocalTimeSafely(it.startTime) }
+                        .mapIndexed { index, slot -> slot.copy(number = index + 1) }
+
+                    if (uiState.isPublic) {
+                        viewModel.onNameChange(localName)
+                    }
+                    viewModel.onDefaultDurationChange(localDefaultClassDuration, localDefaultBreakDuration)
+
+                    viewModel.saveWithData(
+                        newName = localName,
+                        classDuration = localDefaultClassDuration,
+                        breakDuration = localDefaultBreakDuration,
+                        slots = sortedAndNumberedSlots
                     )
                 },
-                navigationIcon = {
-                    IconButton(onClick = handleBackPress) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = a11yBack
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        editingTimeSlot = null
-                        showEditBottomSheet = true
-                    }) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.add_24px),
-                            contentDescription = a11yAddTimeSlot
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            val sortedAndNumberedSlots = localTimeSlots
-                                .sortedBy { parseLocalTimeSafely(it.startTime) }
-                                .mapIndexed { index, slot -> slot.copy(number = index + 1) }
-
-                            if (uiState.isPublic) {
-                                viewModel.onNameChange(localName)
-                            }
-                            viewModel.onDefaultDurationChange(localDefaultClassDuration, localDefaultBreakDuration)
-
-                            viewModel.saveWithData(
-                                newName = localName,
-                                classDuration = localDefaultClassDuration,
-                                breakDuration = localDefaultBreakDuration,
-                                slots = sortedAndNumberedSlots
-                            )
-                        },
-                        enabled = isNameValid
-                    ) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.save_24px),
-                            contentDescription = a11ySaveAllSettings
-                        )
-                    }
-                }
-            )
+                enabled = isNameValid
+            ) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.save_24px),
+                    contentDescription = a11ySaveAllSettings,
+                    tint = if (isNameValid) MiuixTheme.colorScheme.onBackground
+                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
         }
     ) { paddingValues ->
         LazyColumn(
@@ -251,22 +234,17 @@ fun SingleScheduleEditScreen(
                 HorizontalDivider()
 
                 if (uiState.isPublic) {
-                    OutlinedTextField(
+                    MiuixTextField(
                         value = localName,
                         onValueChange = { localName = it },
-                        label = { Text(stringResource(Res.string.label_schedule_scheme_name)) },
+                        label = stringResource(Res.string.label_schedule_scheme_name),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp),
                         singleLine = true,
                         isError = !isNameValid,
                         supportingText = if (!isNameValid) {
-                            {
-                                Text(
-                                    text = stringResource(Res.string.error_name_cannot_be_empty),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
+                            stringResource(Res.string.error_name_cannot_be_empty)
                         } else null
                     )
                 }
@@ -319,10 +297,6 @@ fun SingleScheduleEditScreen(
 
         // 时间段编辑/新增底部弹窗
         if (showEditBottomSheet) {
-            val sheetState = rememberBottomSheetState(
-                initialValue = SheetValue.Hidden,
-                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-            )
             val isEditing = editingTimeSlot != null
             val (initialStart, initialEnd) = calculateInitialTimes(
                 isEditing = isEditing,
@@ -332,12 +306,11 @@ fun SingleScheduleEditScreen(
                 classDur = localDefaultClassDuration
             )
 
-            ModalBottomSheet(
+            MiuixGlassBottomSheet(
                 onDismissRequest = {
                     showEditBottomSheet = false
                     editingTimeSlot = null
                 },
-                sheetState = sheetState
             ) {
                 TimeSlotEditContent(
                     existingTimeSlots = localTimeSlots.toList(),
@@ -387,23 +360,17 @@ fun SingleScheduleEditScreen(
 
         // 放弃修改确认对话框
         if (showExitConfirmDialog) {
-            AlertDialog(
+            MiuixGlassDialog(
                 onDismissRequest = { showExitConfirmDialog = false },
-                title = { Text(text = stringResource(Res.string.common_dialog_title_abandon_changes)) },
-                text = { Text(text = stringResource(Res.string.common_dialog_msg_unsaved_changes)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showExitConfirmDialog = false
-                        onBack()
-                    }) {
-                        Text(text = stringResource(Res.string.common_action_exit_without_save))
-                    }
+                title = stringResource(Res.string.common_dialog_title_abandon_changes),
+                summary = stringResource(Res.string.common_dialog_msg_unsaved_changes),
+                confirmText = stringResource(Res.string.common_action_exit_without_save),
+                confirmDestructive = true,
+                onConfirm = {
+                    showExitConfirmDialog = false
+                    onBack()
                 },
-                dismissButton = {
-                    TextButton(onClick = { showExitConfirmDialog = false }) {
-                        Text(text = stringResource(Res.string.common_action_continue_editing))
-                    }
-                }
+                dismissText = stringResource(Res.string.common_action_continue_editing),
             )
         }
     }

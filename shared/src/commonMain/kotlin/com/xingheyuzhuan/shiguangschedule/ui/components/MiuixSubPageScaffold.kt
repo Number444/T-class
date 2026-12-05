@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,9 @@ fun MiuixSubPageScaffold(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     expandable: Boolean = true,
+    navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
@@ -47,41 +50,49 @@ fun MiuixSubPageScaffold(
         drawContent()
     }
 
-    MiuixScaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = surfaceColor,
-        topBar = {
-            GlassTopAppBar(
-                title = title,
-                expandable = expandable,
-                progressiveBlur = true,
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.padding(start = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = stringResource(Res.string.a11y_back),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
-                },
-                actions = actions,
-            )
-        },
-        floatingActionButton = floatingActionButton,
-        snackbarHost = snackbarHost,
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(backdrop)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-        ) {
-            content(innerPadding)
+    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        MiuixScaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = surfaceColor,
+            popupHost = {},
+            topBar = {
+                GlassTopAppBar(
+                    title = title,
+                    expandable = expandable,
+                    progressiveBlur = true,
+                    backdrop = backdrop,
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = {
+                        if (navigationIcon != null) {
+                            navigationIcon()
+                        } else {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.padding(start = 4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = vectorResource(Res.drawable.arrow_back_24px),
+                                    contentDescription = stringResource(Res.string.a11y_back),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
+                        }
+                    },
+                    actions = actions,
+                )
+            },
+            bottomBar = bottomBar,
+            floatingActionButton = floatingActionButton,
+            snackbarHost = snackbarHost,
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+            ) {
+                content(innerPadding)
+            }
         }
     }
 }

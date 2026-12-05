@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +55,7 @@ fun DefaultDurationSettings(
         Text(titleDefaultDurationSettings, style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            MiuixTextField(
                 value = if (defaultClassDuration == 0) "" else defaultClassDuration.toString(),
                 onValueChange = { newValueStr ->
                     val newIntValue = newValueStr.toIntOrNull()
@@ -64,12 +67,13 @@ fun DefaultDurationSettings(
                         ToastManager.show(toastClassDurationPositive)
                     }
                 },
-                label = { Text(labelClassDuration) },
+                label = labelClassDuration,
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(16.dp))
-            OutlinedTextField(
+            MiuixTextField(
                 value = if (defaultBreakDuration == -1) "" else defaultBreakDuration.toString(),
                 onValueChange = { newValueStr ->
                     val newIntValue = newValueStr.toIntOrNull()
@@ -81,7 +85,8 @@ fun DefaultDurationSettings(
                         ToastManager.show(toastBreakDurationNonNegative)
                     }
                 },
-                label = { Text(labelBreakDuration) },
+                label = labelBreakDuration,
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
@@ -97,9 +102,12 @@ fun TimeSlotItem(
 ) {
     val a11yDeleteTimeSlot = stringResource(Res.string.a11y_delete_time_slot)
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onEditClick
+    MiuixCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEditClick),
+        cornerRadius = 14.dp,
+        colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
     ) {
         Row(
             modifier = Modifier

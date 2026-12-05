@@ -1,6 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.quickactions.delete
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,19 +28,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDateRangePickerState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -117,11 +113,6 @@ fun QuickDeleteScreen(
     val weekDays = stringArrayResource(Res.array.week_days_full_names)
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // 控制侧边栏和日期选择器的显示状态
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
     var showFilterSheet by remember { mutableStateOf(false) }
     var showDateRangePicker by remember { mutableStateOf(false) }
 
@@ -143,24 +134,15 @@ fun QuickDeleteScreen(
         }
     }
 
-    Scaffold(
+    MiuixSubPageScaffold(
+        title = stringResource(Res.string.item_quick_delete),
+        onBack = onBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.item_quick_delete)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(vectorResource(Res.drawable.arrow_back_24px), stringResource(Res.string.a11y_back))
-                    }
-                }
-            )
-        },
         bottomBar = {
-            // 仅当有选中的课程受到影响时显示删除按钮
             if (uiState.affectedCourses.isNotEmpty()) {
                 Surface(tonalElevation = 8.dp, shadowElevation = 8.dp) {
                     Button(
-                        onClick = { showConfirmDialog = true }, // 点击后弹出确认弹窗
+                        onClick = { showConfirmDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
@@ -290,33 +272,23 @@ fun QuickDeleteScreen(
 
     // 二次确认对话框
     if (showConfirmDialog) {
-        AlertDialog(
+        MiuixGlassDialog(
             onDismissRequest = { showConfirmDialog = false },
-            title = { Text(stringResource(Res.string.confirm_delete)) },
-            text = { Text(stringResource(Res.string.dialog_delete_confirm_msg)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showConfirmDialog = false
-                        viewModel.executeDelete() // 真正执行删除
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(stringResource(Res.string.action_confirm))
-                }
+            title = stringResource(Res.string.confirm_delete),
+            summary = stringResource(Res.string.dialog_delete_confirm_msg),
+            confirmText = stringResource(Res.string.action_confirm),
+            confirmDestructive = true,
+            onConfirm = {
+                showConfirmDialog = false
+                viewModel.executeDelete()
             },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            }
+            dismissText = stringResource(Res.string.action_cancel),
         )
     }
 
     // 底部筛选面板：选择周次（1-20）和星期（1-7）
     if (showFilterSheet) {
         FilterBottomSheet(
-            sheetState = sheetState,
             uiState = uiState,
             viewModel = viewModel,
             onDismiss = { showFilterSheet = false }
@@ -338,29 +310,25 @@ fun QuickDeleteScreen(
 /**
  * 底部筛选抽屉，包含周次多选和星期多选。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterBottomSheet(
-    sheetState: SheetState,
     uiState: QuickDeleteUiState,
     viewModel: QuickDeleteViewModel,
     onDismiss: () -> Unit
 ) {
     val weekDays = stringArrayResource(Res.array.week_days_full_names)
 
-    ModalBottomSheet(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        title = stringResource(Res.string.title_select_weeks),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp)
+                .padding(horizontal = 8.dp)
+                .padding(bottom = 24.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text(stringResource(Res.string.title_select_weeks), style = MaterialTheme.typography.titleMedium)
 
             // 周次流式布局列表
             FlowRow(
@@ -475,10 +443,13 @@ fun DeletePreviewCard(
     val weekDays = stringArrayResource(Res.array.week_days_full_names)
     val course = courseWithWeeks.course
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)),
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f))
+    val cardShape = RoundedCornerShape(14.dp)
+    MiuixCard(
+        cornerRadius = 14.dp,
+        colors = MiuixCardDefaults.defaultColors(color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(0.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f), cardShape),
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {

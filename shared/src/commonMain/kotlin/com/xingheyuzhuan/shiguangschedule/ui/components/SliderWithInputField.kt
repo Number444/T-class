@@ -9,13 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
@@ -48,7 +43,6 @@ import kotlin.math.roundToInt
  * @param modifier 外部修饰符
  * @param onValueChange 数值变更回调
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SliderWithInputField(
     label: String,
@@ -80,57 +74,43 @@ fun SliderWithInputField(
     if (showDialog) {
         var textFieldValue by remember { mutableStateOf(formatValue(value)) }
 
-        AlertDialog(
+        MiuixGlassDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text(label) },
-            text = {
-                Column {
-                    Text(
-                        text = "${stringResource(Res.string.label_range)}: ${formatValue(range.start)} - ${formatValue(range.endInclusive)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                    OutlinedTextField(
-                        value = textFieldValue,
-                        onValueChange = { input ->
-                            if (isIntegerStep) {
-                                if (input.all { it.isDigit() }) textFieldValue = input
-                            } else {
-                                if (input.all { it.isDigit() || it == '.' }) textFieldValue = input
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = if (isIntegerStep) KeyboardType.Number else KeyboardType.Decimal
-                        ),
-                        placeholder = { Text(stringResource(Res.string.placeholder_input_value)) }
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val newValue = textFieldValue.toFloatOrNull()
-                    if (newValue != null) {
-                        val clampedValue = newValue.coerceIn(range.start, range.endInclusive)
-                        val steppedValue = if (stepValue > 0f) {
-                            val count = ((clampedValue - range.start) / stepValue).roundToInt()
-                            range.start + count * stepValue
-                        } else clampedValue
+            title = label,
+            summary = "${stringResource(Res.string.label_range)}: ${formatValue(range.start)} - ${formatValue(range.endInclusive)}",
+            confirmText = stringResource(Res.string.action_confirm),
+            onConfirm = {
+                val newValue = textFieldValue.toFloatOrNull()
+                if (newValue != null) {
+                    val clampedValue = newValue.coerceIn(range.start, range.endInclusive)
+                    val steppedValue = if (stepValue > 0f) {
+                        val count = ((clampedValue - range.start) / stepValue).roundToInt()
+                        range.start + count * stepValue
+                    } else clampedValue
 
-                        onValueChange(steppedValue.coerceIn(range.start, range.endInclusive))
-                        showDialog = false
-                    }
-                }) {
-                    Text(stringResource(Res.string.action_confirm))
+                    onValueChange(steppedValue.coerceIn(range.start, range.endInclusive))
+                    showDialog = false
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            }
-        )
+            dismissText = stringResource(Res.string.action_cancel),
+        ) {
+            MiuixTextField(
+                value = textFieldValue,
+                onValueChange = { input ->
+                    if (isIntegerStep) {
+                        if (input.all { it.isDigit() }) textFieldValue = input
+                    } else {
+                        if (input.all { it.isDigit() || it == '.' }) textFieldValue = input
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (isIntegerStep) KeyboardType.Number else KeyboardType.Decimal
+                ),
+                placeholder = stringResource(Res.string.placeholder_input_value)
+            )
+        }
     }
 
     Column(modifier = modifier) {

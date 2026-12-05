@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
@@ -27,13 +25,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDateRangePickerState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -128,35 +127,22 @@ fun ComboScheduleEditScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (comboId == null) stringResource(Res.string.title_add_combo_schedule)
-                        else stringResource(Res.string.title_edit_combo_schedule)
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = stringResource(Res.string.a11y_back)
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { viewModel.save() },
-                        enabled = !hasOverlapError && isNameValid
-                    ) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.save_24px),
-                            contentDescription = stringResource(Res.string.a11y_save)
-                        )
-                    }
-                }
-            )
+    MiuixSubPageScaffold(
+        title = if (comboId == null) stringResource(Res.string.title_add_combo_schedule)
+        else stringResource(Res.string.title_edit_combo_schedule),
+        onBack = onBack,
+        actions = {
+            IconButton(
+                onClick = { viewModel.save() },
+                enabled = !hasOverlapError && isNameValid
+            ) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.save_24px),
+                    contentDescription = stringResource(Res.string.a11y_save),
+                    tint = if (!hasOverlapError && isNameValid) MiuixTheme.colorScheme.onBackground
+                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
         }
     ) { paddingValues ->
         if (!uiState.isDataLoaded) {
@@ -168,7 +154,7 @@ fun ComboScheduleEditScreen(
             ) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
+            return@MiuixSubPageScaffold
         }
 
         LazyColumn(
@@ -181,21 +167,16 @@ fun ComboScheduleEditScreen(
             // 基本信息设置
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    MiuixTextField(
                         value = uiState.name,
                         onValueChange = viewModel::onNameChange,
-                        label = { Text(stringResource(Res.string.label_combo_schedule_name)) },
-                        placeholder = { Text(stringResource(Res.string.option_unnamed_schedule)) },
+                        label = stringResource(Res.string.label_combo_schedule_name),
+                        placeholder = stringResource(Res.string.option_unnamed_schedule),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         isError = !isNameValid,
                         supportingText = if (!isNameValid) {
-                            {
-                                Text(
-                                    text = stringResource(Res.string.error_name_cannot_be_empty),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
+                            stringResource(Res.string.error_name_cannot_be_empty)
                         } else null
                     )
 
@@ -217,11 +198,12 @@ fun ComboScheduleEditScreen(
             // 无公共作息时，在规则列表上方追加提示卡片
             if (uiState.availablePublicTables.isEmpty()) {
                 item {
-                    Card(
+                    MiuixCard(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)
-                        )
+                        cornerRadius = 14.dp,
+                        colors = MiuixCardDefaults.defaultColors(
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
+                        ),
                     ) {
                         Text(
                             text = noPublicTablesMsg,
@@ -295,11 +277,11 @@ private fun BaseTableDropdown(
         expanded = expanded,
         onExpandedChange = { expanded = !expanded }
     ) {
-        OutlinedTextField(
+        MiuixTextField(
             value = displayText,
             onValueChange = {},
             readOnly = true,
-            label = { Text(stringResource(Res.string.label_base_schedule)) },
+            label = stringResource(Res.string.label_base_schedule),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .menuAnchor(
@@ -354,15 +336,16 @@ private fun RuleEditCard(
     val dateRangePickerState = rememberDateRangePickerState()
     val isPublicTablesEmpty = availableTables.isEmpty()
 
-    Card(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = if (isOverlapError) {
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
-            )
-        } else {
-            CardDefaults.cardColors()
-        }
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(
+            color = if (isOverlapError) {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
+            } else {
+                MiuixTheme.colorScheme.surfaceContainer
+            }
+        ),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -372,20 +355,15 @@ private fun RuleEditCard(
                 expanded = dropdownExpanded,
                 onExpandedChange = { dropdownExpanded = !dropdownExpanded }
             ) {
-                OutlinedTextField(
+                MiuixTextField(
                     value = displayText,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(stringResource(Res.string.label_applied_schedule)) },
+                    label = stringResource(Res.string.label_applied_schedule),
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
                     isError = isPublicTablesEmpty,
                     supportingText = if (isPublicTablesEmpty) {
-                        {
-                            Text(
-                                text = stringResource(Res.string.msg_please_create_public_schedule_first),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
+                        stringResource(Res.string.msg_please_create_public_schedule_first)
                     } else null,
                     modifier = Modifier
                         .menuAnchor(
@@ -422,21 +400,16 @@ private fun RuleEditCard(
                     .fillMaxWidth()
                     .clickable { showDatePicker = true }
             ) {
-                OutlinedTextField(
+                MiuixTextField(
                     value = "$startDateDisplay - $endDateDisplay",
                     onValueChange = {},
                     readOnly = true,
                     enabled = false,
                     isError = isOverlapError,
-                    label = { Text(stringResource(Res.string.label_effective_date_range)) },
+                    label = stringResource(Res.string.label_effective_date_range),
                     supportingText = if (isOverlapError) {
-                        { Text(stringResource(Res.string.error_rule_date_overlap), color = MaterialTheme.colorScheme.error) }
+                        stringResource(Res.string.error_rule_date_overlap)
                     } else null,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        disabledTextColor = if (isOverlapError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        disabledBorderColor = if (isOverlapError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-                        disabledLabelColor = if (isOverlapError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

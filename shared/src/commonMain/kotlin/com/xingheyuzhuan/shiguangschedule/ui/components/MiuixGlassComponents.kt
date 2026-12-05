@@ -1,0 +1,227 @@
+package com.xingheyuzhuan.shiguangschedule.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.TextField as MiuixBasicTextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 统一的 HyperOS 4 柔光玻璃弹窗封装：
+ * - 自动读取当前页面的 LocalPageBackdrop
+ * - 支持标准标题、摘要、自定义内容与双按钮栏（Normal / Primary / Destructive）
+ */
+@Composable
+fun MiuixGlassDialog(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    show: Boolean = true,
+    title: String? = null,
+    summary: String? = null,
+    confirmText: String? = null,
+    onConfirm: (() -> Unit)? = null,
+    confirmEnabled: Boolean = true,
+    confirmDestructive: Boolean = false,
+    dismissText: String? = null,
+    onDismissButtonClick: (() -> Unit)? = null,
+    content: (@Composable () -> Unit)? = null,
+) {
+    val backdrop = LocalPageBackdrop.current
+    GlassDialog(
+        show = show,
+        onDismissRequest = onDismissRequest,
+        backdrop = backdrop,
+        modifier = modifier,
+        title = title,
+        summary = summary,
+        renderInRootScaffold = true,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (content != null) {
+                content()
+                if (confirmText != null || dismissText != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+            if (confirmText != null || dismissText != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (dismissText != null) {
+                        GlassDialogButton(
+                            onClick = { (onDismissButtonClick ?: onDismissRequest)() },
+                            role = GlassDialogButtonRole.Normal,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = dismissText,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                    if (confirmText != null && onConfirm != null) {
+                        GlassDialogButton(
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            role = if (confirmDestructive) {
+                                GlassDialogButtonRole.Destructive
+                            } else {
+                                GlassDialogButtonRole.Primary
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = confirmText,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 统一的 HyperOS 4 柔光玻璃底部弹层封装：
+ * - 自动读取当前页面的 LocalPageBackdrop
+ * - 支持标题、左右操作槽位与拖拽把手
+ */
+@Composable
+fun MiuixGlassBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    show: Boolean = true,
+    title: String? = null,
+    allowDismiss: Boolean = true,
+    enableNestedScroll: Boolean = true,
+    startAction: (@Composable () -> Unit)? = null,
+    endAction: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val backdrop = LocalPageBackdrop.current
+    GlassBottomSheet(
+        show = show,
+        onDismissRequest = onDismissRequest,
+        backdrop = backdrop,
+        modifier = modifier,
+        title = title,
+        allowDismiss = allowDismiss,
+        enableNestedScroll = enableNestedScroll,
+        startAction = startAction,
+        endAction = endAction,
+        renderInRootScaffold = true,
+        content = content,
+    )
+}
+
+/**
+ * 统一的 HyperOS 4 柔光玻璃悬浮操作按钮（FAB）。
+ */
+@Composable
+fun MiuixGlassFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp,
+    content: @Composable () -> Unit,
+) {
+    val backdrop = LocalPageBackdrop.current
+    GlassFloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        backdrop = backdrop,
+        size = size,
+        content = content,
+    )
+}
+
+/**
+ * 统一的 Miuix 澎湃无外框圆角输入框，平滑替代 Material 3 OutlinedTextField。
+ */
+@Composable
+fun MiuixTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "",
+    placeholder: String = "",
+    useLabelAsPlaceholder: Boolean = false,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    isError: Boolean = false,
+    supportingText: String? = null,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    cornerRadius: Dp = 14.dp,
+) {
+    val effectiveLabel = if (label.isNotEmpty()) label else placeholder
+    val effectiveUseAsPlaceholder = useLabelAsPlaceholder || (label.isEmpty() && placeholder.isNotEmpty())
+    val errorColor = Color(0xFFE53935)
+    val colors = if (isError) {
+        MiuixTextFieldDefaults.textFieldColors(
+            borderColor = errorColor,
+        )
+    } else {
+        MiuixTextFieldDefaults.textFieldColors()
+    }
+
+    Column(modifier = modifier) {
+        MiuixBasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            colors = colors,
+            cornerRadius = cornerRadius,
+            label = effectiveLabel,
+            useLabelAsPlaceholder = effectiveUseAsPlaceholder,
+            enabled = enabled,
+            readOnly = readOnly,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
+        )
+        if (!supportingText.isNullOrEmpty()) {
+            Text(
+                text = supportingText,
+                color = if (isError) errorColor else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+            )
+        }
+    }
+}

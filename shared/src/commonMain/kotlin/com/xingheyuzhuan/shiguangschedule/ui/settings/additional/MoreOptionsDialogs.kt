@@ -10,15 +10,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,34 +56,29 @@ fun StartScreenSelectionDialog(
 ) {
     if (!showDialog) return
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.dialog_select_start_screen)) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                StartScreen.entries.forEach { screen ->
-                    ListItem(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onConfirm(screen) },
-                        headlineContent = { Text(stringResource(screen.labelRes)) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = {
-                            RadioButton(
-                                selected = screen == currentSelected,
-                                onClick = { onConfirm(screen) }
-                            )
-                        }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel))
+        title = stringResource(Res.string.dialog_select_start_screen),
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            StartScreen.entries.forEach { screen ->
+                ListItem(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onConfirm(screen) },
+                    headlineContent = { Text(stringResource(screen.labelRes)) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        RadioButton(
+                            selected = screen == currentSelected,
+                            onClick = { onConfirm(screen) }
+                        )
+                    }
+                )
             }
         }
-    )
+    }
 }
 
 /**
@@ -102,39 +95,31 @@ fun ChannelSelectionDialog(
 
     var selectedPlatform by remember(currentSelected) { mutableStateOf(currentSelected) }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.dialog_select_update_channel)) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                UpdatePlatform.entries.forEach { platform ->
-                    ListItem(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedPlatform = platform },
-                        headlineContent = { Text(text = platform.title) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = {
-                            RadioButton(
-                                selected = platform == selectedPlatform,
-                                onClick = { selectedPlatform = platform }
-                            )
-                        }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(selectedPlatform) }) {
-                Text(stringResource(Res.string.action_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel))
+        title = stringResource(Res.string.dialog_select_update_channel),
+        confirmText = stringResource(Res.string.action_confirm),
+        onConfirm = { onConfirm(selectedPlatform) },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            UpdatePlatform.entries.forEach { platform ->
+                ListItem(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedPlatform = platform },
+                    headlineContent = { Text(text = platform.title) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        RadioButton(
+                            selected = platform == selectedPlatform,
+                            onClick = { selectedPlatform = platform }
+                        )
+                    }
+                )
             }
         }
-    )
+    }
 }
 
 /**
@@ -150,64 +135,53 @@ fun UpdateResultDialog(
     if (!showDialog || updateStatus is UpdateStatus.Idle || updateStatus is UpdateStatus.NotSupported) return
 
     if (updateStatus is UpdateStatus.Checking) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text(stringResource(Res.string.dialog_checking_update)) },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(16.dp))
-                    Text(stringResource(Res.string.tip_please_wait))
-                }
-            },
-            confirmButton = {}
-        )
+        MiuixGlassDialog(
+            onDismissRequest = {},
+            title = stringResource(Res.string.dialog_checking_update),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(16.dp))
+                Text(stringResource(Res.string.tip_please_wait))
+            }
+        }
         return
     }
 
-    val (title, text, confirmBtn) = when (updateStatus) {
-        is UpdateStatus.Found -> Triple(
+    val (title, text) = when (updateStatus) {
+        is UpdateStatus.Found -> Pair(
             stringResource(Res.string.dialog_new_version_found, updateStatus.versionName),
             updateStatus.changelog,
-            @Composable {
-                Button(onClick = { onDownloadClick(updateStatus.targetUrl) }) {
-                    Text(stringResource(Res.string.btn_download_update))
-                }
-            }
         )
-        is UpdateStatus.Latest -> Triple(
+        is UpdateStatus.Latest -> Pair(
             stringResource(Res.string.dialog_current_version_latest),
             stringResource(Res.string.label_version_prefix, updateStatus.currentVersion),
-            null
         )
-        is UpdateStatus.Error -> Triple(
+        is UpdateStatus.Error -> Pair(
             stringResource(Res.string.dialog_update_check_failed),
             stringResource(Res.string.label_error_message, updateStatus.message),
-            null
         )
     }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 350.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        },
-        confirmButton = { confirmBtn?.invoke() },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(if (updateStatus is UpdateStatus.Found) Res.string.action_cancel else Res.string.action_confirm))
-            }
+        title = title,
+        confirmText = if (updateStatus is UpdateStatus.Found) stringResource(Res.string.btn_download_update) else null,
+        onConfirm = if (updateStatus is UpdateStatus.Found) {
+            { onDownloadClick(updateStatus.targetUrl) }
+        } else null,
+        dismissText = stringResource(if (updateStatus is UpdateStatus.Found) Res.string.action_cancel else Res.string.action_confirm),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 350.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
-    )
+    }
 }

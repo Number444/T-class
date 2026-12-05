@@ -17,15 +17,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -52,7 +48,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -93,7 +91,6 @@ private data class CourseDetailUIModel(
 /**
  * 课程详情底部弹窗组件
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseDetailBottomSheet(
     block: MergedCourseBlock,
@@ -188,18 +185,14 @@ fun CourseDetailBottomSheet(
     val editIcon = vectorResource(Res.drawable.edit_24px)
     val editA11yText = stringResource(Res.string.a11y_edit)
 
-    ModalBottomSheet(
+    MiuixGlassBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        ),
-        sheetGesturesEnabled = false
+        enableNestedScroll = false,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 36.dp)
+                .padding(top = 8.dp, bottom = 28.dp)
         ) {
             Box(modifier = dynamicHeightModifier) {
                 HorizontalPager(
@@ -259,8 +252,8 @@ private fun WormPagerIndicator(
     modifier: Modifier = Modifier,
     dotSize: Dp = 6.dp,
     spacing: Dp = 8.dp,
-    activeColor: Color = MaterialTheme.colorScheme.primary,
-    inactiveColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+    activeColor: Color = MiuixTheme.colorScheme.primary,
+    inactiveColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.35f)
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -370,9 +363,9 @@ private fun CourseDetailItemContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(classIcon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                Icon(classIcon, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(model.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(model.name, style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
             }
 
             if (model.teacher.isNotBlank()) {

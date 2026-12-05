@@ -22,28 +22,29 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDateRangePickerState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -125,81 +126,78 @@ fun HolidayManagementScreen(
         uiState.message?.let { snackbarHostState.showSnackbar(it); viewModel.clearMessage() }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (isSelectionMode) {
-                            stringResource(Res.string.title_selected_items_count, selectedHolidays.size)
-                        } else {
-                            stringResource(Res.string.holiday_management_title)
-                        }
+    MiuixSubPageScaffold(
+        title = if (isSelectionMode) {
+            stringResource(Res.string.title_selected_items_count, selectedHolidays.size)
+        } else {
+            stringResource(Res.string.holiday_management_title)
+        },
+        onBack = { if (isSelectionMode) exitSelection() else onBack() },
+        navigationIcon = {
+            IconButton(
+                onClick = { if (isSelectionMode) exitSelection() else onBack() },
+                modifier = Modifier.padding(start = 4.dp)
+            ) {
+                Icon(
+                    imageVector = vectorResource(if (isSelectionMode) Res.drawable.close_24px else Res.drawable.arrow_back_24px),
+                    contentDescription = stringResource(if (isSelectionMode) Res.string.action_cancel else Res.string.a11y_back),
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
+        },
+        actions = {
+            if (isSelectionMode) {
+                val isAllSelected = uiState.holidays.isNotEmpty() && selectedHolidays.size == uiState.holidays.size
+                IconButton(onClick = {
+                    selectedHolidays.clear()
+                    if (!isAllSelected) selectedHolidays.addAll(uiState.holidays)
+                }) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.done_all_24px),
+                        contentDescription = stringResource(Res.string.action_select_all),
+                        tint = MiuixTheme.colorScheme.onBackground,
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { if (isSelectionMode) exitSelection() else onBack() }) {
-                        Icon(
-                            imageVector = vectorResource(if (isSelectionMode) Res.drawable.close_24px else Res.drawable.arrow_back_24px),
-                            contentDescription = stringResource(if (isSelectionMode) Res.string.action_cancel else Res.string.a11y_back)
-                        )
-                    }
-                },
-                actions = {
-                    if (isSelectionMode) {
-                        // 全选 / 取消全选
-                        val isAllSelected = uiState.holidays.isNotEmpty() && selectedHolidays.size == uiState.holidays.size
-                        IconButton(onClick = {
-                            selectedHolidays.clear()
-                            if (!isAllSelected) selectedHolidays.addAll(uiState.holidays)
-                        }) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.done_all_24px),
-                                contentDescription = stringResource(Res.string.action_select_all)
-                            )
-                        }
-                        // 批量删除
-                        IconButton(
-                            onClick = { viewModel.deleteHolidays(selectedHolidays.toList()); exitSelection() },
-                            enabled = selectedHolidays.isNotEmpty()
-                        ) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.delete_24px),
-                                contentDescription = stringResource(Res.string.a11y_delete)
-                            )
-                        }
-                    } else {
-                        // 在线同步
-                        IconButton(onClick = { viewModel.syncFromApi() }, enabled = !uiState.isLoading) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.refresh_24px),
-                                contentDescription = stringResource(Res.string.holiday_sync_online)
-                            )
-                        }
-                    }
-                    // 切换选择模式
-                    IconButton(
-                        onClick = { if (isSelectionMode) exitSelection() else isSelectionMode = true },
-                        enabled = uiState.holidays.isNotEmpty() || isSelectionMode
-                    ) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.menu_open_24px),
-                            contentDescription = stringResource(
-                                if (isSelectionMode) Res.string.a11y_exit_selection_mode
-                                else Res.string.a11y_enter_selection_mode
-                            )
-                        )
-                    }
                 }
-            )
+                IconButton(
+                    onClick = { viewModel.deleteHolidays(selectedHolidays.toList()); exitSelection() },
+                    enabled = selectedHolidays.isNotEmpty()
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.delete_24px),
+                        contentDescription = stringResource(Res.string.a11y_delete),
+                        tint = MiuixTheme.colorScheme.onBackground,
+                    )
+                }
+            } else {
+                IconButton(onClick = { viewModel.syncFromApi() }, enabled = !uiState.isLoading) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.refresh_24px),
+                        contentDescription = stringResource(Res.string.holiday_sync_online),
+                        tint = MiuixTheme.colorScheme.onBackground,
+                    )
+                }
+            }
+            IconButton(
+                onClick = { if (isSelectionMode) exitSelection() else isSelectionMode = true },
+                enabled = uiState.holidays.isNotEmpty() || isSelectionMode
+            ) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.menu_open_24px),
+                    contentDescription = stringResource(
+                        if (isSelectionMode) Res.string.a11y_exit_selection_mode
+                        else Res.string.a11y_enter_selection_mode
+                    ),
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
         },
         floatingActionButton = {
-            // 新增按钮（仅在非选择模式显示）
             if (!isSelectionMode) {
-                FloatingActionButton(onClick = { editingHoliday = null; showEditDialog = true }) {
+                MiuixGlassFab(onClick = { editingHoliday = null; showEditDialog = true }) {
                     Icon(
                         imageVector = vectorResource(Res.drawable.add_24px),
-                        contentDescription = stringResource(Res.string.holiday_dialog_title_add)
+                        contentDescription = stringResource(Res.string.holiday_dialog_title_add),
+                        tint = MiuixTheme.colorScheme.onBackground,
                     )
                 }
             }
@@ -270,21 +268,21 @@ private fun HolidayGridCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val cardShape = MaterialTheme.shapes.medium
-    Card(
-        shape = cardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                isSelected -> MaterialTheme.colorScheme.primaryContainer
-                holiday.isHoliday -> MaterialTheme.colorScheme.surfaceContainerHigh
-                else -> MaterialTheme.colorScheme.surfaceVariant
+    val cardShape = RoundedCornerShape(16.dp)
+    MiuixCard(
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(
+            color = when {
+                isSelected -> MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                holiday.isHoliday -> MiuixTheme.colorScheme.surfaceContainerHigh
+                else -> MiuixTheme.colorScheme.surfaceContainer
             }
         ),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 110.dp)
             .clip(cardShape)
-            .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, cardShape) else Modifier)
+            .then(if (isSelected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, cardShape) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Column(
@@ -341,63 +339,51 @@ private fun HolidayEditDialog(
     val selectedDates = remember { mutableStateListOf<LocalDate>().apply { addAll(initialHoliday?.dates ?: emptySet()) } }
     var showDateRangePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(if (initialHoliday == null) Res.string.holiday_dialog_title_add else Res.string.holiday_dialog_title_edit)
+        title = stringResource(if (initialHoliday == null) Res.string.holiday_dialog_title_add else Res.string.holiday_dialog_title_edit),
+        confirmText = stringResource(Res.string.action_confirm),
+        confirmEnabled = name.isNotBlank() && selectedDates.isNotEmpty(),
+        onConfirm = { if (name.isNotBlank()) onConfirm(name.trim(), isHoliday, selectedDates.toSet()) },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 名称输入框
+            MiuixTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(Res.string.holiday_field_name),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // 名称输入框
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(Res.string.holiday_field_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+            // 类型切换 (休/班)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = isHoliday,
+                    onClick = { isHoliday = true },
+                    label = { Text(stringResource(Res.string.holiday_type_off)) }
                 )
-                // 类型切换 (休/班)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = isHoliday,
-                        onClick = { isHoliday = true },
-                        label = { Text(stringResource(Res.string.holiday_type_off)) }
-                    )
-                    FilterChip(
-                        selected = !isHoliday,
-                        onClick = { isHoliday = false },
-                        label = { Text(stringResource(Res.string.holiday_type_work)) }
-                    )
-                }
-                // 日期管理展示区域
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(Res.string.holiday_included_dates_count_format, selectedDates.size),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        TextButton(onClick = { showDateRangePicker = true }) {
-                            Text(stringResource(Res.string.action_select_date_range))
-                        }
-                    }
-                    DateChipFlow(dates = selectedDates, onRemove = { selectedDates.remove(it) })
-                }
+                FilterChip(
+                    selected = !isHoliday,
+                    onClick = { isHoliday = false },
+                    label = { Text(stringResource(Res.string.holiday_type_work)) }
+                )
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { if (name.isNotBlank()) onConfirm(name.trim(), isHoliday, selectedDates.toSet()) },
-                enabled = name.isNotBlank() && selectedDates.isNotEmpty()
-            ) { Text(stringResource(Res.string.action_confirm)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel))
+            // 日期管理展示区域
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(Res.string.holiday_included_dates_count_format, selectedDates.size),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    TextButton(onClick = { showDateRangePicker = true }) {
+                        Text(stringResource(Res.string.action_select_date_range))
+                    }
+                }
+                DateChipFlow(dates = selectedDates, onRemove = { selectedDates.remove(it) })
             }
         }
-    )
+    }
 
     // 日期范围选择器弹窗
     if (showDateRangePicker) {

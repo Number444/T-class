@@ -11,24 +11,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldColors
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,20 +68,9 @@ fun UpdateRepoScreen(
     // 观察 ViewModel 的 uiState
     val uiState by viewModel.uiState.collectAsState()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = stringResource(Res.string.title_update_repo_screen)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = stringResource(Res.string.a11y_back)
-                        )
-                    }
-                }
-            )
-        }
+    MiuixSubPageScaffold(
+        title = stringResource(Res.string.title_update_repo_screen),
+        onBack = onBack,
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -140,32 +125,10 @@ fun RepoSelectionCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    // 统一定义普通 TextField 的颜色方案
-    val commonTextFieldColors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-        unfocusedContainerColor = Color.Transparent,
-        disabledContainerColor = Color.Transparent,
-        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-        unfocusedIndicatorColor = Color.Transparent,
-        disabledIndicatorColor = Color.Transparent,
-        cursorColor = MaterialTheme.colorScheme.primary
-    )
-
-    // 统一定义下拉框 TextField 的颜色方案
-    val dropdownTextFieldColors = ExposedDropdownMenuDefaults.textFieldColors(
-        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-        unfocusedContainerColor = Color.Transparent,
-        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-        unfocusedIndicatorColor = Color.Transparent,
-    )
-
-    Card(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -182,14 +145,13 @@ fun RepoSelectionCard(
                 expanded = expanded,
                 onExpandedChange = { expanded = !expanded }
             ) {
-                TextField(
+                MiuixTextField(
                     value = selectedRepo?.name ?: stringResource(Res.string.text_select_repo_hint),
                     onValueChange = {},
                     readOnly = true,
                     modifier = Modifier
                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, true)
                         .fillMaxWidth(),
-                    colors = dropdownTextFieldColors,
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }
                 )
                 ExposedDropdownMenu(
@@ -226,7 +188,6 @@ fun RepoSelectionCard(
                 currentPassword = currentPassword,
                 onUsernameChanged = onUsernameChanged,
                 onPasswordChanged = onPasswordChanged,
-                textFieldColors = commonTextFieldColors
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -272,7 +233,6 @@ fun RepoEditOptions(
     currentPassword: String,
     onUsernameChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,
-    textFieldColors: TextFieldColors
 ) {
     // 只有在仓库被选中且可编辑时才显示编辑框
     if (selectedRepo?.editable == true) {
@@ -280,23 +240,23 @@ fun RepoEditOptions(
         Spacer(modifier = Modifier.height(16.dp))
 
         // URL 编辑框 (适用于 CUSTOM, PRIVATE_REPO)
-        TextField(
+        MiuixTextField(
             value = currentUrl,
             onValueChange = onUrlChanged,
-            label = { Text(stringResource(Res.string.label_repo_url)) },
+            label = stringResource(Res.string.label_repo_url),
+            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            colors = textFieldColors
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         // Branch 编辑框 (适用于 CUSTOM, PRIVATE_REPO)
-        TextField(
+        MiuixTextField(
             value = currentBranch,
             onValueChange = onBranchChanged,
-            label = { Text(stringResource(Res.string.label_repo_branch)) },
+            label = stringResource(Res.string.label_repo_branch),
+            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            colors = textFieldColors
         )
 
         // 实现私有仓库的凭证输入
@@ -312,21 +272,21 @@ fun RepoEditOptions(
             Spacer(modifier = Modifier.height(8.dp))
 
             // 用户名输入框
-            TextField(
+            MiuixTextField(
                 value = currentUsername,
                 onValueChange = onUsernameChanged,
-                label = { Text(stringResource(Res.string.label_username_or_token_key)) },
+                label = stringResource(Res.string.label_username_or_token_key),
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                colors = textFieldColors
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            TextField(
+            MiuixTextField(
                 value = currentPassword,
                 onValueChange = onPasswordChanged,
-                label = { Text(stringResource(Res.string.label_password_or_token_value)) },
+                label = stringResource(Res.string.label_password_or_token_value),
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                colors = textFieldColors
             )
         }
     }
@@ -342,13 +302,10 @@ fun LogDisplayCard(logs: String) {
         }
     }
 
-    Card(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
     ){
         Column(
             modifier = Modifier.padding(16.dp)

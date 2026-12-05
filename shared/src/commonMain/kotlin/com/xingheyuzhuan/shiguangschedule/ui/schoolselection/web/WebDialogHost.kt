@@ -5,13 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,40 +96,27 @@ private fun SslWarningHost(
     onProceed: () -> Unit,
     onCancel: () -> Unit
 ) {
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onCancel,
-        title = {
-            Text(stringResource(Res.string.dialog_ssl_warning_title))
-        },
-        text = {
-            Text(stringResource(Res.string.dialog_ssl_warning_message, data.primaryErrorUrl))
-        },
-        confirmButton = {
-            Button(onClick = onProceed) {
-                Text(stringResource(Res.string.action_continue_visit))
-            }
-        },
-        dismissButton = {
-            Button(onClick = onCancel) {
-                Text(stringResource(Res.string.action_cancel))
-            }
-        }
+        title = stringResource(Res.string.dialog_ssl_warning_title),
+        summary = stringResource(Res.string.dialog_ssl_warning_message, data.primaryErrorUrl),
+        confirmText = stringResource(Res.string.action_continue_visit),
+        confirmDestructive = true,
+        onConfirm = onProceed,
+        dismissText = stringResource(Res.string.action_cancel),
     )
 }
 
 /** 显示 Alert/Confirm 弹窗。 */
 @Composable
 private fun AlertHost(data: AlertDialogData, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(data.title) },
-        text = { Text(data.content) },
-        confirmButton = {
-            Button(onClick = onConfirm) { Text(data.confirmText) }
-        },
-        dismissButton = {
-            Button(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
-        }
+        title = data.title,
+        summary = data.content,
+        confirmText = data.confirmText,
+        onConfirm = onConfirm,
+        dismissText = stringResource(Res.string.action_cancel),
     )
 }
 
@@ -150,36 +137,26 @@ private fun PromptHost(
         }
     }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onCancel,
-        title = { Text(data.title) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = inputText,
-                    onValueChange = {
-                        inputText = it
-                        errorText = null
-                    },
-                    label = { Text(data.tip) },
-                    isError = errorText != null,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                errorText?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onRequestValidation(inputText) }
-            ) { Text(stringResource(Res.string.action_confirm)) }
-        },
-        dismissButton = {
-            Button(onClick = onCancel) { Text(stringResource(Res.string.action_cancel)) }
-        }
-    )
+        title = data.title,
+        confirmText = stringResource(Res.string.action_confirm),
+        onConfirm = { onRequestValidation(inputText) },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        MiuixTextField(
+            value = inputText,
+            onValueChange = {
+                inputText = it
+                errorText = null
+            },
+            label = data.tip,
+            isError = errorText != null,
+            supportingText = errorText,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 /** 显示单选列表弹窗。 */
@@ -187,35 +164,30 @@ private fun PromptHost(
 private fun SingleSelectionHost(data: SingleSelectionDialogData, onResult: (Int?) -> Unit) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(data.defaultSelectedIndex) }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = { onResult(null) },
-        title = { Text(data.title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                data.items.forEachIndexed { index, item ->
-                    ListItem(
-                        headlineContent = { Text(item) },
-                        leadingContent = {
-                            RadioButton(
-                                selected = (index == selectedIndex),
-                                onClick = null
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedIndex = index }
-                    )
-                }
+        title = data.title,
+        confirmText = stringResource(Res.string.action_confirm),
+        confirmEnabled = selectedIndex != -1,
+        onConfirm = { onResult(selectedIndex) },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            data.items.forEachIndexed { index, item ->
+                ListItem(
+                    headlineContent = { Text(item) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        RadioButton(
+                            selected = (index == selectedIndex),
+                            onClick = null
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedIndex = index }
+                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onResult(selectedIndex) },
-                enabled = selectedIndex != -1
-            ) { Text(stringResource(Res.string.action_confirm)) }
-        },
-        dismissButton = {
-            Button(onClick = { onResult(null) }) { Text(stringResource(Res.string.action_cancel)) }
         }
-    )
+    }
 }

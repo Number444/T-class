@@ -20,17 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberBottomSheetState
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -70,7 +64,6 @@ import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.contrast_24px
 import shiguangschedule.shared.generated.resources.item_personalization
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StyleSettingsScreen(
     onNavigate: (Destination) -> Unit,
@@ -96,11 +89,6 @@ fun StyleSettingsScreen(
     var showColorPicker by remember { mutableStateOf(false) }
     var isDarkTarget by remember { mutableStateOf(false) }
     var selectedColorIndex by remember { mutableIntStateOf(0) }
-
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
 
     var loadedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showCropper by remember { mutableStateOf(false) }
@@ -194,10 +182,8 @@ fun StyleSettingsScreen(
                             }
 
                             // 切换深浅色预览悬浮按钮
-                            FloatingActionButton(
+                            MiuixGlassFab(
                                 onClick = { viewModel.setPreviewDark(!isPreviewDark) },
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(16.dp)
@@ -205,6 +191,7 @@ fun StyleSettingsScreen(
                                 Icon(
                                     imageVector = vectorResource(Res.drawable.contrast_24px),
                                     contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onBackground,
                                     modifier = Modifier.graphicsLayer {
                                         if (isPreviewDark) {
                                             scaleX = -1f
@@ -277,25 +264,27 @@ fun StyleSettingsScreen(
 
             // 颜色选择器底部弹窗
             if (showColorPicker) {
-                ModalBottomSheet(onDismissRequest = { showColorPicker = false }, sheetState = sheetState) {
+                MiuixGlassBottomSheet(onDismissRequest = { showColorPicker = false }) {
                     val initialColor = currentStyle.courseColorMaps.getOrNull(selectedColorIndex)?.let { pair ->
                         if (isDarkTarget) pair.dark else pair.light
                     } ?: Color.Gray
 
                     var currentColorInPicker by remember { mutableStateOf(initialColor) }
 
-                    AdvancedColorPicker(
-                        initialColor = initialColor,
-                        config = ColorPickerConfig(showAlpha = false),
-                        onColorChanged = { newColor ->
-                            currentColorInPicker = newColor
-                            viewModel.updatePrimaryColor(selectedColorIndex, newColor, isDarkTarget)
-                        },
-                        previewContent = {
-                            ColorPreviewBox(currentColorInPicker, !isDarkTarget)
-                        }
-                    )
-                    Spacer(modifier = Modifier.navigationBarsPadding())
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AdvancedColorPicker(
+                            initialColor = initialColor,
+                            config = ColorPickerConfig(showAlpha = false),
+                            onColorChanged = { newColor ->
+                                currentColorInPicker = newColor
+                                viewModel.updatePrimaryColor(selectedColorIndex, newColor, isDarkTarget)
+                            },
+                            previewContent = {
+                                ColorPreviewBox(currentColorInPicker, !isDarkTarget)
+                            }
+                        )
+                        Spacer(modifier = Modifier.navigationBarsPadding())
+                    }
                 }
             }
         } else {

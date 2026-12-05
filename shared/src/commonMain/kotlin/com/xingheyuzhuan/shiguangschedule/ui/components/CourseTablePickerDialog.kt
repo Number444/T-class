@@ -1,6 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,21 +8,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -124,55 +125,54 @@ fun CourseTablePickerDialog(
         }
     }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismissRequest,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        text = {
-            Column {
-                if (courseTables.isEmpty()) {
-                    Text(
-                        text = stringResource(Res.string.text_no_course_tables),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(courseTables) { courseTable ->
-                            val isCurrentActive = courseTable.id == appSettings?.currentCourseTableId
-                            val isSelectedForDialog = courseTable.id == selectedTable?.id
+        title = title,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (courseTables.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.text_no_course_tables),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(courseTables) { courseTable ->
+                        val isCurrentActive = courseTable.id == appSettings?.currentCourseTableId
+                        val isSelectedForDialog = courseTable.id == selectedTable?.id
 
-                            CourseTablePickerCard(
-                                courseTable = courseTable,
-                                isSelected = isSelectedForDialog,
-                                isCurrentActive = isCurrentActive,
-                                onCardClick = {
-                                    selectedTable = it
-                                }
-                            )
-                        }
+                        CourseTablePickerCard(
+                            courseTable = courseTable,
+                            isSelected = isSelectedForDialog,
+                            isCurrentActive = isCurrentActive,
+                            onCardClick = {
+                                selectedTable = it
+                            }
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 FilledIconButton(
                     onClick = { showAddTableDialog = true },
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(44.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        containerColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        contentColor = MiuixTheme.colorScheme.primary
                     )
                 ) {
                     Icon(
@@ -181,73 +181,65 @@ fun CourseTablePickerDialog(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                Spacer(modifier = Modifier.weight(1f))
 
-                TextButton(
+                GlassDialogButton(
                     onClick = onDismissRequest,
-                    modifier = Modifier.padding(end = 8.dp)
+                    role = GlassDialogButtonRole.Normal,
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(Res.string.action_cancel))
                 }
-                Button(
+
+                GlassDialogButton(
                     onClick = {
                         selectedTable?.let { onTableSelected(it) }
                         onDismissRequest()
                     },
-                    enabled = selectedTable != null
+                    enabled = selectedTable != null,
+                    role = GlassDialogButtonRole.Primary,
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(Res.string.action_confirm))
                 }
             }
-        },
-        dismissButton = null
-    )
+        }
+    }
 
     if (showAddTableDialog) {
         val toastAddSuccess = stringResource(Res.string.toast_add_table_success, newTableName)
         val toastNameEmpty = stringResource(Res.string.toast_name_empty)
 
-        AlertDialog(
+        MiuixGlassDialog(
             onDismissRequest = {
                 showAddTableDialog = false
                 newTableName = ""
             },
-            title = { Text(stringResource(Res.string.dialog_title_add_table)) },
-            text = {
-                OutlinedTextField(
-                    value = newTableName,
-                    onValueChange = { newTableName = it },
-                    label = { Text(stringResource(Res.string.label_table_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    if (newTableName.isNotBlank()) {
-                        deps.createNewCourseTable(newTableName)
-
-                        // 跨平台 ToastManager 提示
-                        ToastManager.show(toastAddSuccess)
-
-                        showAddTableDialog = false
-                        newTableName = ""
-                    } else {
-                        ToastManager.show(toastNameEmpty)
-                    }
-                }) {
-                    Text(stringResource(Res.string.action_add))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
+            title = stringResource(Res.string.dialog_title_add_table),
+            confirmText = stringResource(Res.string.action_add),
+            onConfirm = {
+                if (newTableName.isNotBlank()) {
+                    deps.createNewCourseTable(newTableName)
+                    ToastManager.show(toastAddSuccess)
                     showAddTableDialog = false
                     newTableName = ""
-                }) {
-                    Text(stringResource(Res.string.action_cancel))
+                } else {
+                    ToastManager.show(toastNameEmpty)
                 }
-            }
-        )
+            },
+            dismissText = stringResource(Res.string.action_cancel),
+            onDismissButtonClick = {
+                showAddTableDialog = false
+                newTableName = ""
+            },
+        ) {
+            MiuixTextField(
+                value = newTableName,
+                onValueChange = { newTableName = it },
+                label = stringResource(Res.string.label_table_name),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 
@@ -258,34 +250,44 @@ fun CourseTablePickerCard(
     isCurrentActive: Boolean,
     onCardClick: (CourseTable) -> Unit
 ) {
-    Card(
+    val containerColor = when {
+        isSelected -> MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+        isCurrentActive -> MiuixTheme.colorScheme.surfaceContainerHigh
+        else -> MiuixTheme.colorScheme.surfaceContainer
+    }
+    val shape = RoundedCornerShape(14.dp)
+
+    MiuixCard(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isSelected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
+                else Modifier
+            )
             .clickable { onCardClick(courseTable) },
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                isSelected -> MaterialTheme.colorScheme.primaryContainer
-                isCurrentActive -> MaterialTheme.colorScheme.tertiaryContainer
-                else -> MaterialTheme.colorScheme.surfaceVariant
-            }
-        ),
-        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+        cornerRadius = 14.dp,
+        colors = MiuixCardDefaults.defaultColors(color = containerColor),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = courseTable.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = courseTable.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
                 Text(
                     text = stringResource(
                         Res.string.course_table_id_prefix,
                         courseTable.id.take(8) + "..."
                     ),
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Text(
                     text = stringResource(
@@ -293,14 +295,14 @@ fun CourseTablePickerCard(
                         formatEpochMillis(courseTable.createdAt)
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f)
                 )
             }
             if (isCurrentActive) {
                 Text(
                     stringResource(Res.string.label_current),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MiuixTheme.colorScheme.primary
                 )
             }
         }

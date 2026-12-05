@@ -14,17 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,14 +78,14 @@ fun CourseSchemeCard(
     onToggleCustomTime: (Boolean) -> Unit,
     showRemoveButton: Boolean
 ) {
-    Card(
+    MiuixCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(
+            color = MiuixTheme.colorScheme.surfaceContainer
+        ),
     ) {
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
 
@@ -115,10 +116,10 @@ fun CourseSchemeCard(
                     )
 
                     Text(stringResource(Res.string.label_custom_time), style = MaterialTheme.typography.labelSmall)
-                    Switch(
+                    MiuixSwitch(
                         checked = scheme.isCustomTime,
                         onCheckedChange = onToggleCustomTime,
-                        modifier = Modifier.scale(0.7f)
+                        modifier = Modifier.scale(0.8f)
                     )
 
                     if (showRemoveButton) {
@@ -129,68 +130,55 @@ fun CourseSchemeCard(
                 }
 
                 // 地点输入
-                OutlinedTextField(
+                MiuixTextField(
                     value = scheme.position,
                     onValueChange = onPositionChange,
-                    placeholder = { Text(stringResource(Res.string.label_position)) },
+                    placeholder = stringResource(Res.string.label_position),
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(vectorResource(Res.drawable.location_on_24px), null, Modifier.size(18.dp)) },
-                    shape = RoundedCornerShape(12.dp),
+                    cornerRadius = 12.dp,
                     singleLine = true
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // 学分输入框
-                OutlinedTextField(
+                MiuixTextField(
                     value = scheme.credit,
                     onValueChange = { newValue ->
                         if (newValue.isEmpty() || (newValue.all { it.isDigit() || it == '.' } && newValue.count { it == '.' } <= 1)) {
                             onCreditChange(newValue)
                         }
                     },
-                    placeholder = { Text(stringResource(Res.string.label_credit)) },
+                    placeholder = stringResource(Res.string.label_credit),
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(vectorResource(Res.drawable.award_star_24px), null, Modifier.size(18.dp)) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    cornerRadius = 12.dp,
                     singleLine = true,
                     isError = scheme.credit.endsWith("."),
-                    supportingText = {
-                        if (scheme.credit.endsWith(".")) {
-                            Text(stringResource(Res.string.credit_error_invalid))
-                        } else {
-                            Text(stringResource(Res.string.credit_support_format))
-                        }
+                    supportingText = if (scheme.credit.endsWith(".")) {
+                        stringResource(Res.string.credit_error_invalid)
+                    } else {
+                        stringResource(Res.string.credit_support_format)
                     }
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // 备注输入
-                OutlinedTextField(
+                MiuixTextField(
                     value = scheme.remark,
                     onValueChange = onRemarkChange,
-                    placeholder = { Text(stringResource(Res.string.label_remark)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp, max = 140.dp),
+                    placeholder = stringResource(Res.string.label_remark),
+                    modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(imageVector = vectorResource(Res.drawable.sticky_note_2_24px), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     minLines = 1,
                     maxLines = 5,
-                    supportingText = {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "${scheme.remark.length} / 300",
-                                modifier = Modifier.align(Alignment.CenterEnd),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium
+                    supportingText = "${scheme.remark.length} / 300",
+                    cornerRadius = 12.dp,
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))

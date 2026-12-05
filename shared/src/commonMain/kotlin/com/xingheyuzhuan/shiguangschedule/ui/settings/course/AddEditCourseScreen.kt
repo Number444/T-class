@@ -11,19 +11,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,7 +59,6 @@ import shiguangschedule.shared.generated.resources.toast_name_empty
 import shiguangschedule.shared.generated.resources.toast_save_success
 import shiguangschedule.shared.generated.resources.toast_time_invalid
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditCourseScreen(
     onBack: () -> Unit,
@@ -130,50 +127,43 @@ fun AddEditCourseScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = if (uiState.isEditing) stringResource(Res.string.title_edit_course)
-                        else stringResource(Res.string.title_add_course)
+    MiuixSubPageScaffold(
+        title = if (uiState.isEditing) stringResource(Res.string.title_edit_course)
+        else stringResource(Res.string.title_add_course),
+        onBack = handleBackPress,
+        actions = {
+            if (uiState.isEditing) {
+                IconButton(onClick = viewModel::onDelete) {
+                    Icon(
+                        vectorResource(Res.drawable.delete_24px),
+                        contentDescription = stringResource(Res.string.a11y_delete),
+                        tint = MiuixTheme.colorScheme.onBackground,
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = handleBackPress) {
-                        Icon(
-                            vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = stringResource(Res.string.a11y_back)
-                        )
-                    }
-                },
-                actions = {
-                    if (uiState.isEditing) {
-                        IconButton(onClick = viewModel::onDelete) {
-                            Icon(vectorResource(Res.drawable.delete_24px), contentDescription = stringResource(Res.string.a11y_delete))
-                        }
-                    }
-                    IconButton(
-                        onClick = {
-                            if (uiState.name.isBlank()) {
-                                ToastManager.show(nameEmptyText)
+                }
+            }
+            IconButton(
+                onClick = {
+                    if (uiState.name.isBlank()) {
+                        ToastManager.show(nameEmptyText)
+                    } else {
+                        val allValid = uiState.schemes.all { s ->
+                            if (s.isCustomTime) {
+                                s.customStartTime.isNotBlank() && s.customEndTime.isNotBlank() && s.customStartTime < s.customEndTime
                             } else {
-                                val allValid = uiState.schemes.all { s ->
-                                    if (s.isCustomTime) {
-                                        s.customStartTime.isNotBlank() && s.customEndTime.isNotBlank() && s.customStartTime < s.customEndTime
-                                    } else {
-                                        s.startSection <= s.endSection
-                                    }
-                                }
-                                if (allValid) viewModel.onSave()
-                                else ToastManager.show(toastTimeInvalid)
+                                s.startSection <= s.endSection
                             }
                         }
-                    ) {
-                        Icon(vectorResource(Res.drawable.check_24px), contentDescription = stringResource(Res.string.a11y_save))
+                        if (allValid) viewModel.onSave()
+                        else ToastManager.show(toastTimeInvalid)
                     }
                 }
-            )
+            ) {
+                Icon(
+                    vectorResource(Res.drawable.check_24px),
+                    contentDescription = stringResource(Res.string.a11y_save),
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -187,13 +177,13 @@ fun AddEditCourseScreen(
             // 课程名称输入
             item {
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
+                MiuixTextField(
                     value = uiState.name,
                     onValueChange = viewModel::onNameChange,
-                    label = { Text(stringResource(Res.string.label_course_name)) },
+                    label = stringResource(Res.string.label_course_name),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    cornerRadius = 12.dp
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
@@ -342,29 +332,17 @@ fun AddEditCourseScreen(
 
     // 退出确认弹窗
     if (showExitConfirmDialog) {
-        AlertDialog(
+        MiuixGlassDialog(
             onDismissRequest = { showExitConfirmDialog = false },
-            title = {
-                Text(text = stringResource(Res.string.common_dialog_title_abandon_changes))
+            title = stringResource(Res.string.common_dialog_title_abandon_changes),
+            summary = stringResource(Res.string.common_dialog_msg_unsaved_changes),
+            confirmText = stringResource(Res.string.common_action_exit_without_save),
+            confirmDestructive = true,
+            onConfirm = {
+                showExitConfirmDialog = false
+                onBack()
             },
-            text = {
-                Text(text = stringResource(Res.string.common_dialog_msg_unsaved_changes))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showExitConfirmDialog = false
-                        onBack()
-                    }
-                ) {
-                    Text(text = stringResource(Res.string.common_action_exit_without_save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExitConfirmDialog = false }) {
-                    Text(text = stringResource(Res.string.common_action_continue_editing))
-                }
-            }
+            dismissText = stringResource(Res.string.common_action_continue_editing),
         )
     }
 }

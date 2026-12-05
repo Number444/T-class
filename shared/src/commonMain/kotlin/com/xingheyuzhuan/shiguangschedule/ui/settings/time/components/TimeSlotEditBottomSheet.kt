@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -109,21 +109,15 @@ fun TimeSlotEditContent(
             )
         }
 
-        OutlinedTextField(
+        MiuixTextField(
             value = aliasState,
             onValueChange = { if (it.length <= 5) aliasState = it },
-            label = { Text(stringResource(Res.string.label_time_slot_alias)) },
+            label = stringResource(Res.string.label_time_slot_alias),
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 8.dp),
-            supportingText = {
-                Text(
-                    text = "${aliasState.length}/5",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.End
-                )
-            }
+            supportingText = "${aliasState.length}/5"
         )
 
         Spacer(modifier = Modifier.height(8.dp))

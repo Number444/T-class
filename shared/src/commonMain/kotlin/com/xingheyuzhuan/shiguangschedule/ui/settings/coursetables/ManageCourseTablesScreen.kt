@@ -1,6 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.coursetables
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,19 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,8 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTable
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import com.xingheyuzhuan.shiguangschedule.ui.components.ToastManager
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -74,7 +72,6 @@ import shiguangschedule.shared.generated.resources.toast_name_empty
 import shiguangschedule.shared.generated.resources.toast_switch_table_success
 import kotlin.time.Instant
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageCourseTablesScreen(
     onBack: () -> Unit,
@@ -114,8 +111,12 @@ fun ManageCourseTablesScreen(
         title = titleManageTables,
         onBack = onBack,
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddTableDialog = true }) {
-                Icon(vectorResource(Res.drawable.add_24px), contentDescription = a11yAddNewTable)
+            MiuixGlassFab(onClick = { showAddTableDialog = true }) {
+                Icon(
+                    vectorResource(Res.drawable.add_24px),
+                    contentDescription = a11yAddNewTable,
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
             }
         }
     ) { innerPadding ->
@@ -165,83 +166,77 @@ fun ManageCourseTablesScreen(
         // --- Add Dialog ---
         if (showAddTableDialog) {
             val addSuccessMsg = stringResource(Res.string.toast_add_table_success, newTableName)
-            AlertDialog(
+            MiuixGlassDialog(
                 onDismissRequest = {
                     showAddTableDialog = false
                     newTableName = ""
                 },
-                title = { Text(dialogTitleAddTable) },
-                text = {
-                    OutlinedTextField(
-                        value = newTableName,
-                        onValueChange = { newTableName = it },
-                        label = { Text(labelTableName) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (newTableName.isNotBlank()) {
-                            viewModel.createNewCourseTable(newTableName)
-                            ToastManager.show(addSuccessMsg)
-                            showAddTableDialog = false
-                            newTableName = ""
-                        } else {
-                            ToastManager.show(toastNameEmpty)
-                        }
-                    }) { Text(actionAdd) }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
+                title = dialogTitleAddTable,
+                confirmText = actionAdd,
+                onConfirm = {
+                    if (newTableName.isNotBlank()) {
+                        viewModel.createNewCourseTable(newTableName)
+                        ToastManager.show(addSuccessMsg)
                         showAddTableDialog = false
                         newTableName = ""
-                    }) { Text(actionCancel) }
-                }
-            )
+                    } else {
+                        ToastManager.show(toastNameEmpty)
+                    }
+                },
+                dismissText = actionCancel,
+                onDismissButtonClick = {
+                    showAddTableDialog = false
+                    newTableName = ""
+                },
+            ) {
+                MiuixTextField(
+                    value = newTableName,
+                    onValueChange = { newTableName = it },
+                    label = labelTableName,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         // --- Edit Dialog ---
         if (showEditTableDialog && editingTableInfo != null) {
-            AlertDialog(
+            MiuixGlassDialog(
                 onDismissRequest = {
                     showEditTableDialog = false
                     editingTableInfo = null
                     editedTableName = ""
                 },
-                title = { Text(dialogTitleEditTable) },
-                text = {
-                    OutlinedTextField(
-                        value = editedTableName,
-                        onValueChange = { editedTableName = it },
-                        label = { Text(labelTableName) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (editedTableName.isNotBlank()) {
-                            editingTableInfo?.let { tableToEdit ->
-                                viewModel.updateCourseTable(tableToEdit.copy(name = editedTableName))
-                                ToastManager.show(toastEditSuccess)
-                                showEditTableDialog = false
-                                editingTableInfo = null
-                                editedTableName = ""
-                            }
-                        } else {
-                            ToastManager.show(toastNameEmpty)
+                title = dialogTitleEditTable,
+                confirmText = a11ySave,
+                onConfirm = {
+                    if (editedTableName.isNotBlank()) {
+                        editingTableInfo?.let { tableToEdit ->
+                            viewModel.updateCourseTable(tableToEdit.copy(name = editedTableName))
+                            ToastManager.show(toastEditSuccess)
+                            showEditTableDialog = false
+                            editingTableInfo = null
+                            editedTableName = ""
                         }
-                    }) { Text(a11ySave) }
+                    } else {
+                        ToastManager.show(toastNameEmpty)
+                    }
                 },
-                dismissButton = {
-                    TextButton(onClick = {
-                        showEditTableDialog = false
-                        editingTableInfo = null
-                        editedTableName = ""
-                    }) { Text(actionCancel) }
-                }
-            )
+                dismissText = actionCancel,
+                onDismissButtonClick = {
+                    showEditTableDialog = false
+                    editingTableInfo = null
+                    editedTableName = ""
+                },
+            ) {
+                MiuixTextField(
+                    value = editedTableName,
+                    onValueChange = { editedTableName = it },
+                    label = labelTableName,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         // --- Delete Dialog ---
@@ -249,37 +244,34 @@ fun ManageCourseTablesScreen(
             val confirmDeleteText = stringResource(Res.string.dialog_text_confirm_delete, tableToDelete?.name ?: "")
             val deleteSuccessMsg = stringResource(Res.string.toast_delete_table_success, tableToDelete?.name ?: "")
 
-            AlertDialog(
+            MiuixGlassDialog(
                 onDismissRequest = {
                     showDeleteConfirmDialog = false
                     tableToDelete = null
                 },
-                title = { Text(dialogTitleConfirmDelete) },
-                text = { Text(confirmDeleteText) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (uiState.courseTables.size > 1) {
-                            tableToDelete?.let {
-                                viewModel.deleteCourseTable(it)
-                                ToastManager.show(deleteSuccessMsg)
-                            }
-                            showDeleteConfirmDialog = false
-                            tableToDelete = null
-                        } else {
-                            ToastManager.show(toastDeleteLastFailed)
-                            showDeleteConfirmDialog = false
-                            tableToDelete = null
+                title = dialogTitleConfirmDelete,
+                summary = confirmDeleteText,
+                confirmText = actionDelete,
+                confirmDestructive = true,
+                onConfirm = {
+                    if (uiState.courseTables.size > 1) {
+                        tableToDelete?.let {
+                            viewModel.deleteCourseTable(it)
+                            ToastManager.show(deleteSuccessMsg)
                         }
-                    }) {
-                        Text(actionDelete, color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
                         showDeleteConfirmDialog = false
                         tableToDelete = null
-                    }) { Text(actionCancel) }
-                }
+                    } else {
+                        ToastManager.show(toastDeleteLastFailed)
+                        showDeleteConfirmDialog = false
+                        tableToDelete = null
+                    }
+                },
+                dismissText = actionCancel,
+                onDismissButtonClick = {
+                    showDeleteConfirmDialog = false
+                    tableToDelete = null
+                },
             )
         }
     }
@@ -303,14 +295,16 @@ fun CourseTableCard(
     val idText = stringResource(Res.string.course_table_id_prefix, formattedId)
     val createdAtText = stringResource(Res.string.course_table_created_at_prefix, formattedDate)
 
-    Card(
+    val shape = RoundedCornerShape(16.dp)
+    MiuixCard(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (isSelected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape) else Modifier)
             .clickable { onCardClick(tableInfo) },
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+        cornerRadius = 16.dp,
+        colors = MiuixCardDefaults.defaultColors(
+            color = if (isSelected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else MiuixTheme.colorScheme.surfaceContainer
         ),
-        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Row(
             modifier = Modifier
