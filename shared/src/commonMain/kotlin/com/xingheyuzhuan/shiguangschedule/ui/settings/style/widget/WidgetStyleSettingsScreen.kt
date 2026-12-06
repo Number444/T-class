@@ -1,15 +1,14 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.style.widget
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,18 +19,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.xingheyuzhuan.shiguangschedule.ui.components.LocalPageBackdrop
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
-import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSegmentedTabs
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -110,90 +107,129 @@ fun WidgetStyleSettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. 重置按钮
-            OutlinedButton(
-                onClick = { showResetDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
-            ) {
-                Text(stringResource(Res.string.action_reset_style))
+            // 1. 主题与外观分类
+            Os4WidgetSection(title = stringResource(Res.string.theme_settings_title)) {
+                WidgetThemeModeSelector(
+                    currentMode = widgetStyle.themeMode,
+                    onModeChange = { viewModel.updateThemeMode(it) }
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                WidgetSeedColorPickerItem(
+                    label = stringResource(Res.string.title_theme_seed_color),
+                    currentColor = widgetStyle.seedColor?.let { Color(it) },
+                    onColorChanged = { viewModel.updateSeedColor(it) },
+                    onReset = { viewModel.updateSeedColor(null) }
+                )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            // 2. 尺寸与排版分类
+            Os4WidgetSection(title = stringResource(Res.string.style_category_grid_size)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SliderWithInputField(
+                        label = stringResource(Res.string.label_font_scale),
+                        value = widgetStyle.fontScale,
+                        range = 0.5f..2.0f,
+                        stepValue = 0.1f,
+                        onValueChange = { viewModel.updateFontScale(it) }
+                    )
 
-            // 2. 主题与外观分类
-            Text(
-                text = stringResource(Res.string.theme_settings_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+                    SliderWithInputField(
+                        label = stringResource(Res.string.label_opacity),
+                        value = widgetStyle.backgroundAlpha,
+                        range = 0.0f..1.0f,
+                        stepValue = 0.05f,
+                        onValueChange = { viewModel.updateBackgroundAlpha(it) }
+                    )
+                }
+            }
 
-            WidgetThemeModeSelector(
-                currentMode = widgetStyle.themeMode,
-                onModeChange = { viewModel.updateThemeMode(it) }
-            )
+            // 3. 显示控制分类
+            Os4WidgetSection(title = stringResource(Res.string.style_category_course_block)) {
+                StyleSwitchItem(
+                    label = stringResource(Res.string.label_hide_teacher),
+                    checked = widgetStyle.hideTeacher,
+                    onCheckedChange = { viewModel.updateHideTeacher(it) }
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f))
+                )
+                StyleSwitchItem(
+                    label = stringResource(Res.string.label_hide_location),
+                    checked = widgetStyle.hideLocation,
+                    onCheckedChange = { viewModel.updateHideLocation(it) }
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f))
+                )
+                StyleSwitchItem(
+                    label = stringResource(Res.string.label_hide_date),
+                    checked = widgetStyle.hideDate,
+                    onCheckedChange = { viewModel.updateHideDate(it) }
+                )
+            }
 
-            WidgetSeedColorPickerItem(
-                label = stringResource(Res.string.title_theme_seed_color),
-                currentColor = widgetStyle.seedColor?.let { Color(it) },
-                onColorChanged = { viewModel.updateSeedColor(it) },
-                onReset = { viewModel.updateSeedColor(null) }
-            )
+            // 4. OS4 红字白底重置卡
+            MiuixCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { showResetDialog = true },
+                cornerRadius = 18.dp,
+                colors = MiuixCardDefaults.defaultColors(
+                    color = MiuixTheme.colorScheme.surfaceContainer,
+                ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 15.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.action_reset_style),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFE53935),
+                    )
+                }
+            }
+        }
+    }
+}
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-            // 3. 尺寸与排版分类
-            Text(
-                text = stringResource(Res.string.style_category_grid_size),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            SliderWithInputField(
-                label = stringResource(Res.string.label_font_scale),
-                value = widgetStyle.fontScale,
-                range = 0.5f..2.0f,
-                stepValue = 0.1f,
-                onValueChange = { viewModel.updateFontScale(it) }
-            )
-
-            SliderWithInputField(
-                label = stringResource(Res.string.label_opacity),
-                value = widgetStyle.backgroundAlpha,
-                range = 0.0f..1.0f,
-                stepValue = 0.05f,
-                onValueChange = { viewModel.updateBackgroundAlpha(it) }
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-            // 4. 显示控制分类
-            Text(
-                text = stringResource(Res.string.style_category_course_block),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            StyleSwitchItem(
-                label = stringResource(Res.string.label_hide_teacher),
-                checked = widgetStyle.hideTeacher,
-                onCheckedChange = { viewModel.updateHideTeacher(it) }
-            )
-
-            StyleSwitchItem(
-                label = stringResource(Res.string.label_hide_location),
-                checked = widgetStyle.hideLocation,
-                onCheckedChange = { viewModel.updateHideLocation(it) }
-            )
-
-            StyleSwitchItem(
-                label = stringResource(Res.string.label_hide_date),
-                checked = widgetStyle.hideDate,
-                onCheckedChange = { viewModel.updateHideDate(it) }
+@Composable
+private fun Os4WidgetSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
+        )
+        MiuixCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 18.dp,
+            colors = MiuixCardDefaults.defaultColors(
+                color = MiuixTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                content = content,
             )
         }
     }
@@ -213,11 +249,13 @@ private fun WidgetThemeModeSelector(
     val tabs = modes.map { it.second }
     val selectedIndex = modes.indexOfFirst { it.first == currentMode }.coerceAtLeast(0)
 
-    MiuixTabRow(
+    MiuixSegmentedTabs(
         tabs = tabs,
         selectedTabIndex = selectedIndex,
         onTabSelected = { index -> modes.getOrNull(index)?.first?.let(onModeChange) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
     )
 }
 

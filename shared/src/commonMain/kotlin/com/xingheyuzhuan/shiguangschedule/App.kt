@@ -43,6 +43,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.MoreOptionsScre
 import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.OpenSourceLicensesScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.backup.BackupScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.contribution.ContributionScreen
+import com.xingheyuzhuan.shiguangschedule.ui.settings.conversion.AiCourseImportScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.conversion.CourseTableConversionScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.course.AddEditCourseScreen
 import com.xingheyuzhuan.shiguangschedule.ui.settings.coursemanagement.CourseInstanceListScreen
@@ -254,6 +255,7 @@ fun EntryProviderScope<Destination>.commonEntryBuilder(
     entry<Destination.ManageCourseTables> { ManageCourseTablesScreen(onBack) }
     entry<Destination.SchoolSelectionListScreen> { SchoolSelectionListScreen(onNavigate, onBack) }
     entry<Destination.CourseTableConversion> { CourseTableConversionScreen(onNavigate, onBack) }
+    entry<Destination.AiCourseImport> { AiCourseImportScreen(onBack) }
     entry<Destination.MoreOptions> { MoreOptionsScreen(onNavigate, onBack) }
     entry<Destination.OpenSourceLicenses> { OpenSourceLicensesScreen(onBack) }
     entry<Destination.UpdateRepo> { UpdateRepoScreen(onBack) }

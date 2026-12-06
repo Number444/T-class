@@ -40,9 +40,11 @@ import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdvancedColorPicker
 import com.xingheyuzhuan.shiguangschedule.ui.components.ColorPickerConfig
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSegmentedTabs
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
-import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsViewModel
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
@@ -81,19 +83,33 @@ fun ThemeSettingsScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 主题模式选择
-            SectionHeader(stringResource(Res.string.theme_mode_label))
-            ThemeModeSelector(
-                selectedMode = settings.themeMode,
-                onModeSelected = { viewModel.onThemeModeChanged(it) }
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(Res.string.theme_mode_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
+                )
+                MiuixCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        ThemeModeSelector(
+                            selectedMode = settings.themeMode,
+                            onModeSelected = { viewModel.onThemeModeChanged(it) }
+                        )
+                    }
+                }
+            }
 
             // 动态取色 (利用跨平台 supportsDynamicColor 统一处理)
             if (supportsDynamicColor) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 DynamicColorToggle(
                     enabled = settings.useDynamicColor,
                     onEnabledChange = { viewModel.onUseDynamicColorChanged(it) }
@@ -108,9 +124,13 @@ fun ThemeSettingsScreen(
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    SectionHeader(stringResource(Res.string.custom_color_title))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(Res.string.custom_color_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
 
                     val isDark = LocalIsDarkTheme.current
 
@@ -133,8 +153,8 @@ fun ThemeSettingsScreen(
                     Text(
                         text = stringResource(Res.string.theme_color_hint),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = 12.dp)
                     )
                 }
             }
@@ -210,7 +230,7 @@ private fun ThemeModeSelector(
     val tabs = modes.map { stringResource(it.labelRes) }
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
 
-    MiuixTabRow(
+    MiuixSegmentedTabs(
         tabs = tabs,
         selectedTabIndex = selectedIndex,
         onTabSelected = { index -> modes.getOrNull(index)?.let(onModeSelected) },

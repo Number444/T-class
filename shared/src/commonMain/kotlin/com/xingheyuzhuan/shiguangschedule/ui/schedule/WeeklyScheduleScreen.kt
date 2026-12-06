@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -294,7 +296,16 @@ private fun WeeklyScheduleContentLoaded(
                 AsyncImage(
                     model = path,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (composedStyle.backgroundBlurRadius > 0.dp) {
+                                Modifier.blur(
+                                    radius = composedStyle.backgroundBlurRadius,
+                                    edgeTreatment = BlurredEdgeTreatment.Rectangle,
+                                )
+                            } else Modifier
+                        ),
                     contentScale = ContentScale.Crop
                 )
             }
@@ -576,7 +587,8 @@ private fun WeeklyScheduleContentLoaded(
                     viewState = gridViewState,
                     actions = gridActions,
                     style = composedStyle,
-                    bottomContentPadding = systemNavigationBarInset + navigationBarClearance
+                    bottomContentPadding = systemNavigationBarInset + navigationBarClearance,
+                    backdrop = scheduleBackdrop,
                 )
             }
         }

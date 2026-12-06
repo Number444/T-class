@@ -1,6 +1,7 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.quickactions.delete
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -173,12 +175,16 @@ fun QuickDeleteScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(Res.string.label_dimension_weeks_days),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
                 )
-                OutlinedCard(
-                    onClick = { showFilterSheet = true },
-                    modifier = Modifier.padding(vertical = 8.dp)
+                MiuixCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showFilterSheet = true },
+                    cornerRadius = 18.dp,
+                    colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp).fillMaxWidth(),
@@ -220,12 +226,16 @@ fun QuickDeleteScreen(
             item {
                 Text(
                     text = stringResource(Res.string.label_dimension_dates),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
                 )
-                OutlinedCard(
-                    onClick = { showDateRangePicker = true },
-                    modifier = Modifier.padding(vertical = 8.dp)
+                MiuixCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showDateRangePicker = true },
+                    cornerRadius = 18.dp,
+                    colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp).fillMaxWidth(),

@@ -2,15 +2,18 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.schoolselection.list
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -25,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
@@ -32,11 +36,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import com.xingheyuzhuan.shiguangschedule.ui.components.LocalPageBackdrop
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSegmentedTabs
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -104,6 +115,8 @@ fun SchoolSelectionListScreen(
     val filteredSchools by viewModel.filteredSchools.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val schoolHistory by viewModel.schoolHistory.collectAsState()
+    val isSyncingRepo by viewModel.isSyncingRepo.collectAsState()
+    val syncStatusMessage by viewModel.syncStatusMessage.collectAsState()
 
     val textFieldState = rememberTextFieldState(initialText = searchQuery)
     val focusManager = LocalFocusManager.current
@@ -136,11 +149,16 @@ fun SchoolSelectionListScreen(
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onBack) {
+                    GlassIconButton(
+                        onClick = onBack,
+                        backdrop = backdrop,
+                        modifier = Modifier.padding(start = 6.dp, end = 4.dp),
+                    ) {
                         Icon(
                             imageVector = vectorResource(Res.drawable.arrow_back_24px),
                             contentDescription = stringResource(Res.string.a11y_back),
                             tint = MiuixTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
 
@@ -178,14 +196,16 @@ fun SchoolSelectionListScreen(
                         )
                     }
 
-                    IconButton(
+                    GlassIconButton(
                         onClick = { onNavigate(Destination.UpdateRepo) },
-                        modifier = Modifier.padding(start = 4.dp)
+                        backdrop = backdrop,
+                        modifier = Modifier.padding(start = 4.dp, end = 6.dp),
                     ) {
                         Icon(
                             imageVector = vectorResource(Res.drawable.update_24px),
                             contentDescription = stringResource(Res.string.title_update_repo_screen),
                             tint = MiuixTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -211,6 +231,11 @@ fun SchoolSelectionListScreen(
                     selectedCategory = selectedCategory,
                     schoolHistory = schoolHistory,
                     searchQuery = searchQuery,
+                    isSyncingRepo = isSyncingRepo,
+                    syncStatusMessage = syncStatusMessage,
+                    onSyncNow = { viewModel.syncAdaptersNow() },
+                    onOpenUpdateRepo = { onNavigate(Destination.UpdateRepo) },
+                    onOpenAiImport = { onNavigate(Destination.AiCourseImport) },
                     onClearHistory = { viewModel.clearHistory(it) },
                     onSchoolSelected = { school, category ->
                         viewModel.saveLastSchool(school)
@@ -237,6 +262,11 @@ private fun SchoolContent(
     selectedCategory: AdapterCategory,
     schoolHistory: SchoolHistoryModel,
     searchQuery: String,
+    isSyncingRepo: Boolean,
+    syncStatusMessage: String?,
+    onSyncNow: () -> Unit,
+    onOpenUpdateRepo: () -> Unit,
+    onOpenAiImport: () -> Unit,
     onClearHistory: (AdapterCategory) -> Unit,
     onSchoolSelected: (School, AdapterCategory) -> Unit
 ) {
@@ -254,20 +284,94 @@ private fun SchoolContent(
             }
         }
         filteredSchools.isEmpty() -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(
-                        if (searchQuery.isNotBlank()) {
-                            Res.string.text_no_school_found
-                        } else {
-                            Res.string.text_no_adapter_for_category
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (searchQuery.isNotBlank()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.text_no_school_found),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                        )
+                        GlassDialogButton(
+                            onClick = onOpenAiImport,
+                            role = GlassDialogButtonRole.Primary,
+                        ) {
+                            MiuixText(text = "改用 AI 识图导入", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
+                    }
+                } else {
+                    MiuixCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 18.dp,
+                        colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = if (isSyncingRepo) "正在同步教务适配库..." else "本地暂无学校适配数据",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = syncStatusMessage ?: "首次使用需从教务仓库拉取适配列表，也可直接使用 AI 识图导入课表。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (isSyncingRepo) {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            GlassDialogButton(
+                                onClick = onSyncNow,
+                                enabled = !isSyncingRepo,
+                                role = GlassDialogButtonRole.Primary,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                MiuixText(
+                                    text = if (isSyncingRepo) "同步中..." else "一键同步教务库",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                GlassDialogButton(
+                                    onClick = onOpenUpdateRepo,
+                                    role = GlassDialogButtonRole.Normal,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    MiuixText(text = "切换仓库源", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                }
+                                GlassDialogButton(
+                                    onClick = onOpenAiImport,
+                                    role = GlassDialogButtonRole.Normal,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    MiuixText(text = "AI 识图导入", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         else -> {
@@ -409,7 +513,7 @@ fun CategoryTabs(
     val selectedIndex = displayCategories.indexOf(selectedCategory).coerceAtLeast(0)
     val tabs = displayCategories.map { getDisplayName(it) }
 
-    MiuixTabRow(
+    MiuixSegmentedTabs(
         tabs = tabs,
         selectedTabIndex = selectedIndex,
         onTabSelected = { index -> displayCategories.getOrNull(index)?.let(onCategorySelected) },

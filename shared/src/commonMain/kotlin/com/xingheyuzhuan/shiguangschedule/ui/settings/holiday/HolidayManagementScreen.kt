@@ -41,6 +41,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
@@ -139,9 +140,9 @@ fun HolidayManagementScreen(
         },
         onBack = { if (isSelectionMode) exitSelection() else onBack() },
         navigationIcon = {
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = { if (isSelectionMode) exitSelection() else onBack() },
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = 8.dp),
             ) {
                 Icon(
                     imageVector = vectorResource(if (isSelectionMode) Res.drawable.close_24px else Res.drawable.arrow_back_24px),
@@ -153,19 +154,23 @@ fun HolidayManagementScreen(
         actions = {
             if (isSelectionMode) {
                 val isAllSelected = uiState.holidays.isNotEmpty() && selectedHolidays.size == uiState.holidays.size
-                IconButton(onClick = {
-                    selectedHolidays.clear()
-                    if (!isAllSelected) selectedHolidays.addAll(uiState.holidays)
-                }) {
+                MiuixGlassTopActionButton(
+                    onClick = {
+                        selectedHolidays.clear()
+                        if (!isAllSelected) selectedHolidays.addAll(uiState.holidays)
+                    },
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
                     Icon(
                         imageVector = vectorResource(Res.drawable.done_all_24px),
                         contentDescription = stringResource(Res.string.action_select_all),
                         tint = MiuixTheme.colorScheme.onBackground,
                     )
                 }
-                IconButton(
+                MiuixGlassTopActionButton(
                     onClick = { viewModel.deleteHolidays(selectedHolidays.toList()); exitSelection() },
-                    enabled = selectedHolidays.isNotEmpty()
+                    enabled = selectedHolidays.isNotEmpty(),
+                    modifier = Modifier.padding(end = 8.dp),
                 ) {
                     Icon(
                         imageVector = vectorResource(Res.drawable.delete_24px),
@@ -174,7 +179,11 @@ fun HolidayManagementScreen(
                     )
                 }
             } else {
-                IconButton(onClick = { viewModel.syncFromApi() }, enabled = !uiState.isLoading) {
+                MiuixGlassTopActionButton(
+                    onClick = { viewModel.syncFromApi() },
+                    enabled = !uiState.isLoading,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
                     Icon(
                         imageVector = vectorResource(Res.drawable.refresh_24px),
                         contentDescription = stringResource(Res.string.holiday_sync_online),
@@ -182,9 +191,10 @@ fun HolidayManagementScreen(
                     )
                 }
             }
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = { if (isSelectionMode) exitSelection() else isSelectionMode = true },
-                enabled = uiState.holidays.isNotEmpty() || isSelectionMode
+                enabled = uiState.holidays.isNotEmpty() || isSelectionMode,
+                modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.menu_open_24px),
@@ -202,7 +212,6 @@ fun HolidayManagementScreen(
                     Icon(
                         imageVector = vectorResource(Res.drawable.add_24px),
                         contentDescription = stringResource(Res.string.holiday_dialog_title_add),
-                        tint = MiuixTheme.colorScheme.onBackground,
                     )
                 }
             }

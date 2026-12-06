@@ -49,6 +49,7 @@ data class ScheduleGridStyleComposed(
 
     val pageTextColor: Color?, // 页面字符颜色
     val courseTextColor: Color?, // 课程块文字颜色
+    val backgroundBlurRadius: Dp = 0.dp, // 课表背景壁纸高斯模糊半径
 ) {
     companion object {
         /**
@@ -83,6 +84,7 @@ data class ScheduleGridStyleComposed(
                 scheduleMode = this.scheduleMode,
                 pageTextColor = this.pageTextColorLong?.let { Color(it) },
                 courseTextColor = this.courseTextColorLong?.let { Color(it) },
+                backgroundBlurRadius = this.backgroundBlurRadiusDp.dp,
             )
         }
     }

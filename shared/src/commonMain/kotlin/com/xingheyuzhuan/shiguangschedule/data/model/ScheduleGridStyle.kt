@@ -80,7 +80,10 @@ data class ScheduleGridStyle(
     val courseTextColorLong: Long? = null,
 
     // 小组件独立外观样式配置
-    val widgetStyle: WidgetStyle = WidgetStyle.DEFAULT
+    val widgetStyle: WidgetStyle = WidgetStyle.DEFAULT,
+
+    // 课表背景壁纸高斯模糊半径 (DP)
+    val backgroundBlurRadiusDp: Float = 0f,
 ) {
 
     fun generateRandomColorIndex(): Int {
@@ -230,7 +233,8 @@ fun ScheduleGridStyleProto.toCompose(): ScheduleGridStyle {
         scheduleMode = this.schedule_mode ?: d.scheduleMode,
 
         // 8. 小组件独立样式映射
-        widgetStyle = this.widget_style?.toCompose() ?: d.widgetStyle
+        widgetStyle = this.widget_style?.toCompose() ?: d.widgetStyle,
+        backgroundBlurRadiusDp = this.background_blur_radius_dp ?: d.backgroundBlurRadiusDp
     )
 }
 
@@ -262,6 +266,7 @@ fun ScheduleGridStyle.toProto(): ScheduleGridStyleProto {
 
         page_text_color_long = this.pageTextColorLong,
         course_text_color_long = this.courseTextColorLong,
-        widget_style = this.widgetStyle.toProto()
+        widget_style = this.widgetStyle.toProto(),
+        background_blur_radius_dp = this.backgroundBlurRadiusDp
     )
 }

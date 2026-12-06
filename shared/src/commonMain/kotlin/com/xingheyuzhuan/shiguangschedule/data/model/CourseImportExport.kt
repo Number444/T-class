@@ -95,8 +95,8 @@ object CourseImportExport {
     @Serializable
     data class ImportCourseJsonModel(
         val name: String,
-        val teacher: String,
-        val position: String,
+        val teacher: String = "",
+        val position: String = "",
         val day: Int,
         val startSection: Int? = null,
         val endSection: Int? = null,

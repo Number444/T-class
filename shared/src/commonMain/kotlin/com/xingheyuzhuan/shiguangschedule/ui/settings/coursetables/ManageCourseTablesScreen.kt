@@ -1,5 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.coursetables
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTable
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
@@ -115,7 +118,6 @@ fun ManageCourseTablesScreen(
                 Icon(
                     vectorResource(Res.drawable.add_24px),
                     contentDescription = a11yAddNewTable,
-                    tint = MiuixTheme.colorScheme.onBackground,
                 )
             }
         }
@@ -295,50 +297,100 @@ fun CourseTableCard(
     val idText = stringResource(Res.string.course_table_id_prefix, formattedId)
     val createdAtText = stringResource(Res.string.course_table_created_at_prefix, formattedDate)
 
-    val shape = RoundedCornerShape(16.dp)
     MiuixCard(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (isSelected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape) else Modifier)
             .clickable { onCardClick(tableInfo) },
-        cornerRadius = 16.dp,
+        cornerRadius = 18.dp,
         colors = MiuixCardDefaults.defaultColors(
-            color = if (isSelected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else MiuixTheme.colorScheme.surfaceContainer
+            color = MiuixTheme.colorScheme.surfaceContainer,
         ),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = tableInfo.name, style = MaterialTheme.typography.titleMedium)
-                Text(text = idText, style = MaterialTheme.typography.bodySmall)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = tableInfo.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(6.dp),
+                                )
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = a11yCurrentTable,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = idText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
                 Text(
                     text = createdAtText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.8f),
                 )
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        .clickable { onEditClick(tableInfo) },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
-                        imageVector = vectorResource(Res.drawable.check_circle_24px),
-                        contentDescription = a11yCurrentTable,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 4.dp)
+                        imageVector = vectorResource(Res.drawable.edit_24px),
+                        contentDescription = a11yEdit,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
-                IconButton(onClick = { onEditClick(tableInfo) }) {
-                    Icon(vectorResource(Res.drawable.edit_24px), contentDescription = a11yEdit)
-                }
-                IconButton(onClick = { onDeleteClick(tableInfo) }) {
-                    Icon(vectorResource(Res.drawable.delete_24px), contentDescription = a11yDelete)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(
+                            color = Color(0xFFE53935).copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        .clickable { onDeleteClick(tableInfo) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.delete_24px),
+                        contentDescription = a11yDelete,
+                        tint = Color(0xFFE53935),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }

@@ -1,26 +1,38 @@
 package com.xingheyuzhuan.shiguangschedule.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextField as MiuixBasicTextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
@@ -52,6 +64,16 @@ fun MiuixGlassDialog(
     content: (@Composable () -> Unit)? = null,
 ) {
     val backdrop = LocalPageBackdrop.current
+    DisposableEffect(show) {
+        if (show) {
+            NavigationBarController.pushPopupOcclusion()
+        }
+        onDispose {
+            if (show) {
+                NavigationBarController.popPopupOcclusion()
+            }
+        }
+    }
     GlassDialog(
         show = show,
         onDismissRequest = onDismissRequest,
@@ -128,6 +150,16 @@ fun MiuixGlassBottomSheet(
     content: @Composable () -> Unit,
 ) {
     val backdrop = LocalPageBackdrop.current
+    DisposableEffect(show) {
+        if (show) {
+            NavigationBarController.pushPopupOcclusion()
+        }
+        onDispose {
+            if (show) {
+                NavigationBarController.popPopupOcclusion()
+            }
+        }
+    }
     GlassBottomSheet(
         show = show,
         onDismissRequest = onDismissRequest,
@@ -159,8 +191,77 @@ fun MiuixGlassFab(
         modifier = modifier,
         backdrop = backdrop,
         size = size,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            content()
+        }
+    }
+}
+
+/**
+ * 统一的 HyperOS 4 分段选择器（浅/深灰圆角底槽 + 浮起高亮滑块），
+ * 解决白底选中项贴白卡隐身、杂乱描边与长文案截断问题，自带空列表防护。
+ */
+@Composable
+fun MiuixSegmentedTabs(
+    tabs: List<String>,
+    selectedTabIndex: Int,
+    onTabSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (tabs.isEmpty()) return
+    val isDark = LocalIsDarkTheme.current
+    val trackColor = if (isDark) Color(0xFF262629) else Color(0xFFEBECEF)
+    val selectedColor = if (isDark) Color(0xFF3E3E42) else Color.White
+    val selectedTextColor = MiuixTheme.colorScheme.onSurface
+    val unselectedTextColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val outerShape = RoundedCornerShape(14.dp)
+    val thumbShape = RoundedCornerShape(11.dp)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(outerShape)
+            .background(trackColor)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEachIndexed { index, label ->
+            val selected = index == selectedTabIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .then(
+                        if (selected && !isDark) {
+                            Modifier.shadow(
+                                elevation = 2.dp,
+                                shape = thumbShape,
+                                ambientColor = Color.Black.copy(alpha = 0.08f),
+                                spotColor = Color.Black.copy(alpha = 0.08f),
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clip(thumbShape)
+                    .background(if (selected) selectedColor else Color.Transparent)
+                    .clickable { onTabSelected(index) }
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                MiuixText(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) selectedTextColor else unselectedTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 /**

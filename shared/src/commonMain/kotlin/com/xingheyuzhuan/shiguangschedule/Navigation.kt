@@ -27,6 +27,7 @@ sealed interface Destination : NavKey {
     @Serializable data object ManageCourseTables : Destination
     @Serializable data object SchoolSelectionListScreen : Destination
     @Serializable data object CourseTableConversion : Destination
+    @Serializable data object AiCourseImport : Destination
     @Serializable data object MoreOptions : Destination
     @Serializable data object OpenSourceLicenses : Destination
     @Serializable data object UpdateRepo : Destination

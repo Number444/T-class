@@ -28,19 +28,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -191,24 +185,9 @@ fun NotificationSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.title_course_notification_settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.arrow_back_24px),
-                            contentDescription = null
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        }
+    MiuixSubPageScaffold(
+        title = stringResource(Res.string.title_course_notification_settings),
+        onBack = onBack,
     ) { innerPadding ->
         if (!uiState.isReady) {
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding))
@@ -386,74 +365,53 @@ fun NotificationSettingsScreen(
             }
 
             if (showNotificationPermissionDialog) {
-                AlertDialog(
+                MiuixGlassDialog(
                     onDismissRequest = { showNotificationPermissionDialog = false },
-                    title = { Text(stringResource(Res.string.dialog_title_notification_permission_denied)) },
-                    text = { Text(stringResource(Res.string.dialog_text_notification_permission_denied)) },
-                    confirmButton = {
-                        Button(onClick = {
-                            showNotificationPermissionDialog = false
-                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            }
-                            context.startActivity(intent)
-                        }) {
-                            Text(stringResource(Res.string.action_go_to_settings))
+                    title = stringResource(Res.string.dialog_title_notification_permission_denied),
+                    summary = stringResource(Res.string.dialog_text_notification_permission_denied),
+                    confirmText = stringResource(Res.string.action_go_to_settings),
+                    onConfirm = {
+                        showNotificationPermissionDialog = false
+                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                         }
+                        context.startActivity(intent)
                     },
-                    dismissButton = {
-                        TextButton(onClick = { showNotificationPermissionDialog = false }) {
-                            Text(stringResource(Res.string.action_cancel))
-                        }
-                    }
+                    dismissText = stringResource(Res.string.action_cancel),
                 )
             }
 
             if (showExactAlarmDialog) {
-                AlertDialog(
+                MiuixGlassDialog(
                     onDismissRequest = { showExactAlarmDialog = false },
-                    title = { Text(stringResource(Res.string.dialog_title_exact_alarm_permission)) },
-                    text = { Text(stringResource(Res.string.dialog_text_exact_alarm_permission)) },
-                    confirmButton = {
-                        Button(onClick = {
-                            showExactAlarmDialog = false
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                    data = "package:${context.packageName}".toUri()
-                                }
-                                context.startActivity(intent)
+                    title = stringResource(Res.string.dialog_title_exact_alarm_permission),
+                    summary = stringResource(Res.string.dialog_text_exact_alarm_permission),
+                    confirmText = stringResource(Res.string.action_go_to_settings),
+                    onConfirm = {
+                        showExactAlarmDialog = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                data = "package:${context.packageName}".toUri()
                             }
-                        }) {
-                            Text(stringResource(Res.string.action_go_to_settings))
+                            context.startActivity(intent)
                         }
                     },
-                    dismissButton = {
-                        TextButton(onClick = { showExactAlarmDialog = false }) {
-                            Text(stringResource(Res.string.action_cancel))
-                        }
-                    }
+                    dismissText = stringResource(Res.string.action_cancel),
                 )
             }
 
             if (showDndPermissionDialog) {
-                AlertDialog(
+                MiuixGlassDialog(
                     onDismissRequest = { showDndPermissionDialog = false },
-                    title = { Text(stringResource(Res.string.dialog_title_dnd_permission)) },
-                    text = { Text(stringResource(Res.string.dialog_text_dnd_permission)) },
-                    confirmButton = {
-                        Button(onClick = {
-                            showDndPermissionDialog = false
-                            val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                            context.startActivity(intent)
-                        }) {
-                            Text(stringResource(Res.string.action_go_to_settings))
-                        }
+                    title = stringResource(Res.string.dialog_title_dnd_permission),
+                    summary = stringResource(Res.string.dialog_text_dnd_permission),
+                    confirmText = stringResource(Res.string.action_go_to_settings),
+                    onConfirm = {
+                        showDndPermissionDialog = false
+                        val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                        context.startActivity(intent)
                     },
-                    dismissButton = {
-                        TextButton(onClick = { showDndPermissionDialog = false }) {
-                            Text(stringResource(Res.string.action_cancel))
-                        }
-                    }
+                    dismissText = stringResource(Res.string.action_cancel),
                 )
             }
         }
@@ -493,44 +451,36 @@ private fun RemindTimeInputDialog(
     val intValue = text.toIntOrNull()
     val isValid = intValue != null && intValue in 0..60
 
-    AlertDialog(
+    val emptyMsg = stringResource(Res.string.error_input_empty)
+    val rangeMsg = stringResource(Res.string.error_input_range)
+
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.dialog_title_set_remind_time)) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { input ->
-                    if (input.length <= 3 && input.all { it.isDigit() }) {
-                        text = input
-                    }
-                },
-                label = { Text(stringResource(Res.string.label_minutes_input)) },
-                singleLine = true,
-                isError = !isValid,
-                supportingText = {
-                    when {
-                        text.isEmpty() -> Text(stringResource(Res.string.error_input_empty))
-                        !isValid -> Text(stringResource(Res.string.error_input_range))
-                    }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { intValue?.let { onConfirm(it) } },
-                enabled = isValid
-            ) {
-                Text(stringResource(Res.string.action_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel))
-            }
-        }
-    )
+        title = stringResource(Res.string.dialog_title_set_remind_time),
+        confirmText = stringResource(Res.string.action_confirm),
+        confirmEnabled = isValid,
+        onConfirm = { intValue?.let { onConfirm(it) } },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        MiuixTextField(
+            value = text,
+            onValueChange = { input ->
+                if (input.length <= 3 && input.all { it.isDigit() }) {
+                    text = input
+                }
+            },
+            label = stringResource(Res.string.label_minutes_input),
+            singleLine = true,
+            isError = !isValid,
+            supportingText = when {
+                text.isEmpty() -> emptyMsg
+                !isValid -> rangeMsg
+                else -> null
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 /** 上课自动模式选择弹窗 */
@@ -542,42 +492,34 @@ private fun AutoModeSelectionDialog(
 ) {
     var selectedMode by remember { mutableStateOf(currentMode) }
 
-    AlertDialog(
+    MiuixGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.dialog_title_auto_mode_selection)) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
-                AutoControlMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = selectedMode == mode,
-                                onClick = { selectedMode = mode },
-                                role = Role.RadioButton
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = selectedMode == mode, onClick = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(mode.labelRes),
-                            style = MaterialTheme.typography.bodyLarge
+        title = stringResource(Res.string.dialog_title_auto_mode_selection),
+        confirmText = stringResource(Res.string.action_confirm),
+        onConfirm = { onConfirm(selectedMode) },
+        dismissText = stringResource(Res.string.action_cancel),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+            AutoControlMode.entries.forEach { mode ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = selectedMode == mode,
+                            onClick = { selectedMode = mode },
+                            role = Role.RadioButton
                         )
-                    }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = selectedMode == mode, onClick = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(mode.labelRes),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(selectedMode) }) {
-                Text(stringResource(Res.string.action_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel))
-            }
         }
-    )
+    }
 }

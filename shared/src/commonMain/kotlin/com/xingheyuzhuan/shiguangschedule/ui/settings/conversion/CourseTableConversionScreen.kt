@@ -206,6 +206,14 @@ fun CourseTableConversionScreen(
                 }
                 item {
                     SettingsRow(
+                        title = "AI 识图导入（粘贴 JSON）",
+                        subtitle = "复制提示词发给任意 AI 识别课表截图，粘贴结果直接导入",
+                        onClick = { onNavigate(Destination.AiCourseImport) },
+                        trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) }
+                    )
+                }
+                item {
+                    SettingsRow(
                         title = stringResource(Res.string.item_export_course_file),
                         subtitle = stringResource(Res.string.desc_export_json_with_config),
                         onClick = { viewModel.onExportClick() },

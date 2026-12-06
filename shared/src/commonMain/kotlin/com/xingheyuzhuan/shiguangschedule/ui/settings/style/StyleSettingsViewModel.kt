@@ -134,6 +134,11 @@ class StyleSettingsViewModel(
         _isPreviewDark.value = isDark
     }
 
+    /** 更新课表背景壁纸高斯模糊半径 (DP) */
+    fun updateBackgroundBlurRadius(radiusDp: Float) = viewModelScope.launch {
+        styleRepository.setBackgroundBlurRadius(radiusDp)
+    }
+
 
     /**
      * 保存裁切后的壁纸

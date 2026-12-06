@@ -2,6 +2,7 @@ package com.xingheyuzhuan.shiguangschedule.ui.schedule.components
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -17,10 +18,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -45,8 +50,14 @@ import androidx.compose.ui.unit.sp
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseWithWeeks
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeSlot
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
+import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.GlassShape
 import kotlin.time.Clock
 
 /**
@@ -164,31 +175,59 @@ fun DayHeader(
     lineColor: Color,
     textColor: Color,
     subTextColor: Color,
-    strokeWidthPx: Float
+    strokeWidthPx: Float,
+    backdrop: Backdrop? = null,
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val glassMaterial = GlassTopAppBarDefaults.buttonMaterial()
+    val glassStroke = GlassTopAppBarDefaults.buttonStroke()
+    val fallbackFill = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.65f)
+    val todayOverlayFill = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.075f)
+    val todayOverlayStroke = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.85f)
+
     BoxWithConstraints(Modifier.fillMaxWidth().height(style.dayHeaderHeight)) {
         val shouldShowDate = !style.hideDateUnderDay && maxHeight >= 42.dp
+        val cornerWidth = (style.timeColumnWidth - 2.dp).coerceAtLeast(20.dp)
+        val cornerHeight = (style.dayHeaderHeight - 6.dp).coerceAtLeast(24.dp)
+        val cornerRadius = 12.dp.coerceAtMost(minOf(cornerWidth, cornerHeight) / 2)
+        val headerCapsuleRadius = ((style.dayHeaderHeight - 6.dp).coerceAtLeast(20.dp)) / 2
+        val todayCircleSize = (style.dayHeaderHeight + 2.dp).coerceAtLeast(32.dp)
 
         Row(Modifier.fillMaxSize()) {
+            // 左上角年份/周次：圆角方形（Squircle）磨砂玻璃底层遮罩，稳稳包住年份与周次
             Box(
                 modifier = Modifier
                     .width(style.timeColumnWidth)
-                    .fillMaxHeight()
-                    .drawBehind {
-                        if (!style.hideGridLines) {
-                            drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), strokeWidthPx)
-                            drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidthPx)
-                        }
-                    },
+                    .fillMaxHeight(),
                 contentAlignment = Alignment.Center
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = cornerWidth, height = cornerHeight)
+                        .then(
+                            if (backdrop != null) {
+                                Modifier.glassPanel(
+                                    backdrop = backdrop,
+                                    shape = GlassShape(cornerRadius),
+                                    material = glassMaterial,
+                                    stroke = glassStroke,
+                                    shadow = GlassShadows.Regular,
+                                    shading = false,
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(cornerRadius))
+                                    .background(fallbackFill)
+                            }
+                        )
+                )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
                         text = currentYear,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = subTextColor,
                         style = TextStyle.Default
@@ -198,7 +237,7 @@ fun DayHeader(
                         Spacer(modifier = Modifier.height(1.dp))
                         Text(
                             text = currentWeek,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Normal,
                             color = subTextColor,
                             style = TextStyle.Default
@@ -207,60 +246,98 @@ fun DayHeader(
                 }
             }
 
-            val displayDaysCount = displayDays.size
-
-            Row(
+            // 上方星期/日期栏：底层兄弟 Box 绘自适应横向胶囊，上层 Row 保持 0.0dp 列对齐
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .drawBehind {
-                        if (!style.hideGridLines) {
-                            val cellWidth = size.width / displayDaysCount
-                            for (i in 1..displayDaysCount) {
-                                val x = i * cellWidth
-                                drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = strokeWidthPx)
-                            }
-                            drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidthPx)
-                        }
-                    }
             ) {
-                displayDays.forEachIndexed { index, day ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(if (index == todayIndex) MaterialTheme.colorScheme.primaryContainer.copy(0.4f) else Color.Transparent),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .padding(vertical = 1.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = day,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor,
-                                maxLines = 1,
-                                style = TextStyle(
-                                    lineHeight = 16.sp
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .padding(horizontal = 2.dp, vertical = 3.dp)
+                        .then(
+                            if (backdrop != null) {
+                                Modifier.glassPanel(
+                                    backdrop = backdrop,
+                                    shape = GlassShape(headerCapsuleRadius),
+                                    material = glassMaterial,
+                                    stroke = glassStroke,
+                                    shadow = GlassShadows.Regular,
+                                    shading = false,
                                 )
-                            )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(headerCapsuleRadius))
+                                    .background(fallbackFill)
+                            }
+                        )
+                )
 
-                            if (shouldShowDate && dates.size > index) {
-                                Spacer(modifier = Modifier.height(2.dp))
+                Row(modifier = Modifier.fillMaxSize()) {
+                    displayDays.forEachIndexed { index, day ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (index == todayIndex) {
+                                Box(
+                                    modifier = Modifier
+                                        .requiredSize(todayCircleSize)
+                                        .then(
+                                            if (backdrop != null) {
+                                                Modifier.glassPanel(
+                                                    backdrop = backdrop,
+                                                    shape = GlassShape(todayCircleSize / 2),
+                                                    material = glassMaterial,
+                                                    stroke = glassStroke,
+                                                    shadow = GlassShadows.Regular,
+                                                    shading = false,
+                                                )
+                                            } else {
+                                                Modifier
+                                                    .clip(CircleShape)
+                                                    .background(todayOverlayFill)
+                                                    .border(0.75.dp, todayOverlayStroke, CircleShape)
+                                            }
+                                        )
+                                        .clip(CircleShape)
+                                        .background(todayOverlayFill)
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(vertical = 1.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
                                 Text(
-                                    text = dates[index],
-                                    fontSize = 10.sp,
-                                    color = subTextColor,
+                                    text = day,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textColor,
                                     maxLines = 1,
                                     style = TextStyle(
-                                        lineHeight = 12.sp
+                                        lineHeight = 16.sp
                                     )
                                 )
+
+                                if (shouldShowDate && dates.size > index) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = dates[index],
+                                        fontSize = 10.sp,
+                                        color = subTextColor,
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            lineHeight = 12.sp
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
@@ -287,8 +364,17 @@ fun TimeColumn(
     subTextColor: Color,
     strokeWidthPx: Float,
     activeDragHour: Int? = null,
-    activeDragMinuteStr: String? = null
+    activeDragMinuteStr: String? = null,
+    backdrop: Backdrop? = null,
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val glassMaterial = GlassTopAppBarDefaults.buttonMaterial()
+    val glassStroke = GlassTopAppBarDefaults.buttonStroke()
+    val fallbackFill = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.65f)
+    val activeSlotFill = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.065f)
+    val capsuleWidth = (style.timeColumnWidth - 4.dp).coerceAtLeast(14.dp)
+    val capsuleRadius = 12.dp.coerceAtMost(capsuleWidth / 2)
+
     val currentHour = remember {
         try {
             Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
@@ -297,79 +383,123 @@ fun TimeColumn(
         }
     }
 
-    Column(modifier.width(style.timeColumnWidth)) {
-        for (index in 0 until maxGridSections) {
-            val isCurrentHourActive = if (is24HourMode) {
-                currentHour == index && currentSectionIndex != -1
-            } else {
-                index + 1 == currentSectionIndex
-            }
-
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(style.sectionHeight)
-                    .clickable { onTimeSlotClicked() }
-                    .background(if (isCurrentHourActive) MaterialTheme.colorScheme.primaryContainer.copy(0.4f) else Color.Transparent)
-                    .drawBehind {
-                        if (!style.hideGridLines) {
-                            drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), strokeWidthPx)
-                            if (!is24HourMode) {
-                                drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidthPx)
-                            }
-                        }
-                    },
-                contentAlignment = if (is24HourMode) Alignment.TopCenter else Alignment.Center
-            ) {
-                val h = maxHeight
-                if (is24HourMode && activeDragMinuteStr != null && index == activeDragHour) {
-                    Box(
-                        modifier = Modifier.matchParentSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = ":$activeDragMinuteStr",
-                            fontSize = if (h < 32.dp) 11.sp else 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textColor
-                        )
-                    }
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = if (is24HourMode) Arrangement.Top else Arrangement.Center,
-                    modifier = Modifier
-                        .padding(horizontal = 1.dp)
-                        .then(if (is24HourMode) Modifier.offset(y = (-7).dp) else Modifier)
-                ) {
-                    if (is24HourMode) {
-                        val formatHourStr = "${index.toString().padStart(2, '0')}:00"
-                        Text(
-                            text = formatHourStr,
-                            fontSize = if (h < 32.dp) 11.sp else 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (isCurrentHourActive) MaterialTheme.colorScheme.primary else textColor
+    Box(modifier.width(style.timeColumnWidth)) {
+        // 底层自适应纵向磨砂玻璃圆角长条（收小底端圆角防 20:35 削角，与上层 0.0dp 行对齐）
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(horizontal = 2.dp, vertical = 0.dp)
+                .then(
+                    if (backdrop != null) {
+                        Modifier.glassPanel(
+                            backdrop = backdrop,
+                            shape = GlassShape(capsuleRadius),
+                            material = glassMaterial,
+                            stroke = glassStroke,
+                            shadow = GlassShadows.Regular,
+                            shading = false,
                         )
                     } else {
-                        val slot = timeSlots.getOrNull(index)
-                        if (slot != null) {
-                            Text(
-                                text = slot.alias ?: slot.number.toString(),
-                                fontSize = if (h < 32.dp) 11.sp else 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (!style.hideSectionTime) {
-                                when {
-                                    h >= 52.dp -> {
-                                        Spacer(Modifier.height(2.dp))
-                                        TimeText(slot.startTime, subTextColor)
-                                        TimeText(slot.endTime, subTextColor)
+                        Modifier
+                            .clip(RoundedCornerShape(capsuleRadius))
+                            .background(fallbackFill)
+                    }
+                )
+        )
+
+        Column(Modifier.fillMaxSize()) {
+            for (index in 0 until maxGridSections) {
+                val isCurrentHourActive = if (is24HourMode) {
+                    currentHour == index && currentSectionIndex != -1
+                } else {
+                    index + 1 == currentSectionIndex
+                }
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(style.sectionHeight)
+                        .clickable { onTimeSlotClicked() },
+                    contentAlignment = if (is24HourMode) Alignment.TopCenter else Alignment.Center
+                ) {
+                    if (isCurrentHourActive) {
+                        val activeRadius = 14.dp.coerceAtMost(style.timeColumnWidth / 2)
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .requiredWidth(style.timeColumnWidth + 2.dp)
+                                .padding(vertical = 1.dp)
+                                .then(
+                                    if (backdrop != null) {
+                                        Modifier.glassPanel(
+                                            backdrop = backdrop,
+                                            shape = GlassShape(activeRadius),
+                                            material = glassMaterial,
+                                            stroke = glassStroke,
+                                            shadow = GlassShadows.Regular,
+                                            shading = false,
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(activeRadius))
+                                            .background(activeSlotFill)
                                     }
-                                    h >= 38.dp -> {
-                                        Text(text = "${slot.startTime}-${slot.endTime}", fontSize = 8.sp, color = subTextColor, maxLines = 1)
+                                )
+                                .clip(RoundedCornerShape(activeRadius))
+                                .background(activeSlotFill)
+                        )
+                    }
+
+                    val h = maxHeight
+                    if (is24HourMode && activeDragMinuteStr != null && index == activeDragHour) {
+                        Box(
+                            modifier = Modifier.matchParentSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = ":$activeDragMinuteStr",
+                                fontSize = if (h < 32.dp) 11.sp else 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textColor
+                            )
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = if (is24HourMode) Arrangement.Top else Arrangement.Center,
+                        modifier = Modifier
+                            .padding(horizontal = 1.dp)
+                            .then(if (is24HourMode) Modifier.offset(y = (-7).dp) else Modifier)
+                    ) {
+                        if (is24HourMode) {
+                            val formatHourStr = "${index.toString().padStart(2, '0')}:00"
+                            Text(
+                                text = formatHourStr,
+                                fontSize = if (h < 32.dp) 11.sp else 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isCurrentHourActive) MaterialTheme.colorScheme.primary else textColor
+                            )
+                        } else {
+                            val slot = timeSlots.getOrNull(index)
+                            if (slot != null) {
+                                Text(
+                                    text = slot.alias ?: slot.number.toString(),
+                                    fontSize = if (h < 32.dp) 11.sp else 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textColor,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!style.hideSectionTime) {
+                                    when {
+                                        h >= 52.dp -> {
+                                            Spacer(Modifier.height(2.dp))
+                                            TimeText(slot.startTime, subTextColor)
+                                            TimeText(slot.endTime, subTextColor)
+                                        }
+                                        h >= 38.dp -> {
+                                            Text(text = "${slot.startTime}-${slot.endTime}", fontSize = 8.sp, color = subTextColor, maxLines = 1)
+                                        }
                                     }
                                 }
                             }
@@ -444,7 +574,7 @@ private fun EditHandleDot() {
 
 @Composable
 fun TimeText(text: String, color: Color) {
-    Text(text = text, fontSize = 10.sp, color = color, style = TextStyle(lineHeight = 1.em))
+    Text(text = text, fontSize = 9.sp, color = color, maxLines = 1, style = TextStyle(lineHeight = 1.em))
 }
 
 /**

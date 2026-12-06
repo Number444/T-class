@@ -201,7 +201,7 @@ fun StyleSettingsScreen(
                                     Icon(
                                         imageVector = vectorResource(Res.drawable.contrast_24px),
                                         contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.onBackground,
+                                        tint = Color.White,
                                         modifier = Modifier.graphicsLayer {
                                             if (isPreviewDark) {
                                                 scaleX = -1f

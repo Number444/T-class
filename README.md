@@ -1,3 +1,6 @@
+> **衍生说明（Apache License 2.0）**  
+> 本仓库为 **T课程表**（包名 `com.four.tclass`），基于上游开源项目 [ShiGuangSchedule/shiguangschedule](https://github.com/ShiGuangSchedule/shiguangschedule)（`Copyright (C) 2025 XingHeYuZhuan`，[Apache License 2.0](LICENSE)）进行个人二次开发与界面重构（HyperOS 4 柔光玻璃 + Miuix 视觉体系、桌面小组件柔光玻璃、AI 识图 JSON 导入等）。本项目完整保留上游 [LICENSE](LICENSE) 与原作者版权声明，与原项目及原作者无官方隶属或背书关系。
+
 <div align="center">
 
 # 拾光课程表

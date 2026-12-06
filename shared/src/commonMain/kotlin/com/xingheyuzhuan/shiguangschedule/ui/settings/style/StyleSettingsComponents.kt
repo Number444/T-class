@@ -36,10 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSegmentedTabs
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
-import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -51,7 +51,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -223,6 +227,16 @@ fun SettingsListContent(
                 onLongClick = { viewModel.removeWallpaper(isPreviewDark) }
             )
             Os4StyleDivider()
+            Box(modifier = Modifier.padding(vertical = 10.dp)) {
+                SliderWithInputField(
+                    label = "背景模糊度 (dp)",
+                    value = currentStyle.backgroundBlurRadius.value,
+                    range = 0f..30f,
+                    stepValue = 1f,
+                    onValueChange = { viewModel.updateBackgroundBlurRadius(it) }
+                )
+            }
+            Os4StyleDivider()
             StyleSwitchItem(
                 label = stringResource(Res.string.label_schedule_mode_24h),
                 checked = currentStyle.scheduleMode == ScheduleModeProto.TIME_24H_MODE
@@ -370,7 +384,7 @@ fun BorderTypeSelector(
         )
         val tabs = types.map { it.second }
         val selectedIndex = types.indexOfFirst { it.first == currentType }.coerceAtLeast(0)
-        MiuixTabRow(
+        MiuixSegmentedTabs(
             tabs = tabs,
             selectedTabIndex = selectedIndex,
             onTabSelected = { idx -> types.getOrNull(idx)?.first?.let(onTypeChange) },
@@ -466,22 +480,37 @@ fun ScheduleGridContent(
     }
 
     val hasWallpaper = !wallpaperPath.isNullOrEmpty()
-
-    val backgroundModifier = if (hasWallpaper) {
-        Modifier.fillMaxSize()
-    } else {
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    val previewBgColor = MaterialTheme.colorScheme.background
+    val gridBgBackdrop = rememberLayerBackdrop {
+        drawRect(previewBgColor)
+        drawContent()
     }
 
-    Box(modifier = backgroundModifier) {
-        if (hasWallpaper) {
-            AsyncImage(
-                model = wallpaperPath,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(gridBgBackdrop)
+                .background(previewBgColor)
+        ) {
+            if (hasWallpaper) {
+                AsyncImage(
+                    model = wallpaperPath,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (style.backgroundBlurRadius > 0.dp) {
+                                Modifier.blur(
+                                    radius = style.backgroundBlurRadius,
+                                    edgeTreatment = BlurredEdgeTreatment.Rectangle,
+                                )
+                            } else Modifier
+                        ),
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter
+                )
+            }
         }
 
         ScheduleGrid(
@@ -489,7 +518,8 @@ fun ScheduleGridContent(
             viewState = gridViewState,
             actions = gridActions,
             style = style,
-            modifier = Modifier
+            modifier = Modifier,
+            backdrop = gridBgBackdrop,
         )
 
         Box(

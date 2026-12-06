@@ -158,6 +158,11 @@ class StyleSettingsRepository(
         it.copy(course_block_outer_padding_dp = paddingDp)
     }
 
+    /** 设置课表背景壁纸高斯模糊半径 (DP) */
+    suspend fun setBackgroundBlurRadius(radiusDp: Float) = updateStyle {
+        it.copy(background_blur_radius_dp = radiusDp.coerceIn(0f, 30f))
+    }
+
     /** 设置课程块内部填充 (DP) */
     suspend fun setCourseBlockInnerPadding(paddingDp: Float) = updateStyle {
         it.copy(course_block_inner_padding_dp = paddingDp)

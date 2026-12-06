@@ -1,5 +1,7 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.quickactions.tweaks
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -154,7 +158,10 @@ fun TweakScheduleScreen(
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         actions = {
-            IconButton(onClick = { viewModel.moveCourses() }) {
+            MiuixGlassTopActionButton(
+                onClick = { viewModel.moveCourses() },
+                modifier = Modifier.padding(end = 8.dp),
+            ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.check_24px),
                     contentDescription = a11ySaveTweak,
@@ -167,26 +174,75 @@ fun TweakScheduleScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                MiuixCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
                 ) {
-                    Text(text = labelSelectTweakTable, style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { showCourseTablePicker = true }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = uiState.selectedCourseTable?.name ?: actionSelectTable)
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.arrow_forward_24px),
-                                contentDescription = actionSelectTable,
-                                modifier = Modifier.size(16.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showCourseTablePicker = true }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = labelSelectTweakTable,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = uiState.selectedCourseTable?.name ?: actionSelectTable,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                                Icon(
+                                    imageVector = vectorResource(Res.drawable.arrow_forward_24px),
+                                    contentDescription = actionSelectTable,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(0.5.dp)
+                                .background(MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f))
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            DateButton(label = labelTweakFromDate, date = uiState.fromDate, onClick = { showFromDatePicker = true })
+                            DateButton(
+                                label = labelTweakToDate,
+                                date = uiState.toDate,
+                                onClick = {
+                                    if (uiState.workdays.isNotEmpty()) {
+                                        showWorkdayQuickPicker = true
+                                    } else {
+                                        showToDatePicker = true
+                                    }
+                                }
                             )
                         }
                     }
@@ -194,30 +250,11 @@ fun TweakScheduleScreen(
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceAround
-                ) {
-                    DateButton(label = labelTweakFromDate, date = uiState.fromDate, onClick = { showFromDatePicker = true })
-                    DateButton(
-                        label = labelTweakToDate,
-                        date = uiState.toDate,
-                        onClick = {
-                            if (uiState.workdays.isNotEmpty()) {
-                                showWorkdayQuickPicker = true
-                            } else {
-                                showToDatePicker = true
-                            }
-                        }
-                    )
-                }
-            }
-
-            item {
                 Text(
                     text = textTweakHint,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp)
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
                 )
             }
 
@@ -254,31 +291,37 @@ fun TweakScheduleScreen(
                         ) {
                             CourseDisplayCard(title = titleTweakFromCourse, courses = uiState.fromCourses)
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                            MiuixCard(
+                                cornerRadius = 999.dp,
+                                colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
                             ) {
-                                val verticalIcon = when (uiState.tweakMode) {
-                                    TweakMode.EXCHANGE -> vectorResource(Res.drawable.sync_alt_24px)
-                                    TweakMode.OVERWRITE -> vectorResource(Res.drawable.double_arrow_24px)
-                                    TweakMode.MERGE -> vectorResource(Res.drawable.arrow_downward_24px)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                                ) {
+                                    val verticalIcon = when (uiState.tweakMode) {
+                                        TweakMode.EXCHANGE -> vectorResource(Res.drawable.sync_alt_24px)
+                                        TweakMode.OVERWRITE -> vectorResource(Res.drawable.double_arrow_24px)
+                                        TweakMode.MERGE -> vectorResource(Res.drawable.arrow_downward_24px)
+                                    }
+
+                                    val rotationAngle = if (uiState.tweakMode != TweakMode.MERGE) 90f else 0f
+
+                                    Icon(
+                                        imageVector = verticalIcon,
+                                        contentDescription = a11yArrow,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .rotate(rotationAngle),
+                                        tint = MiuixTheme.colorScheme.primary
+                                    )
+
+                                    TweakModeSelector(
+                                        currentMode = uiState.tweakMode,
+                                        onModeSelected = { viewModel.onTweakModeChanged(it) }
+                                    )
                                 }
-
-                                val rotationAngle = if (uiState.tweakMode != TweakMode.MERGE) 90f else 0f
-
-                                Icon(
-                                    imageVector = verticalIcon,
-                                    contentDescription = a11yArrow,
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .rotate(rotationAngle),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-
-                                TweakModeSelector(
-                                    currentMode = uiState.tweakMode,
-                                    onModeSelected = { viewModel.onTweakModeChanged(it) }
-                                )
                             }
 
                             CourseDisplayCard(title = titleTweakToCourse, courses = uiState.toCourses)
@@ -500,9 +543,23 @@ private fun DateButton(label: String, date: LocalDate, onClick: () -> Unit) {
         date.month.number,
         date.day
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = label, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onClick) { Text(text = dateDisplay, style = MaterialTheme.typography.titleMedium) }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Text(
+            text = dateDisplay,
+            style = MaterialTheme.typography.titleMedium,
+            color = MiuixTheme.colorScheme.primary,
+        )
     }
 }
 

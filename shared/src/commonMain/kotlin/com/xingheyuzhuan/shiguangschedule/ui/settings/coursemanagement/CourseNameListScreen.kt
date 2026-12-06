@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
@@ -95,11 +96,11 @@ fun CourseNameListScreen(
         },
         onBack = { if (isSelectionMode) exitSelectionMode() else onBack() },
         navigationIcon = {
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = {
                     if (isSelectionMode) exitSelectionMode() else onBack()
                 },
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = 8.dp),
             ) {
                 val icon = if (isSelectionMode) vectorResource(Res.drawable.close_24px) else vectorResource(Res.drawable.arrow_back_24px)
                 val description = if (isSelectionMode) {
@@ -116,7 +117,7 @@ fun CourseNameListScreen(
             val isAllSelected = totalCount > 0 && selectedCount == totalCount
 
             if (isSelectionMode) {
-                IconButton(
+                MiuixGlassTopActionButton(
                     onClick = {
                         if (isAllSelected) {
                             selectedCourseNames.clear()
@@ -125,13 +126,14 @@ fun CourseNameListScreen(
                             selectedCourseNames.addAll(uniqueCourseNames.map { it.name })
                         }
                     },
-                    enabled = totalCount > 0
+                    enabled = totalCount > 0,
+                    modifier = Modifier.padding(end = 8.dp),
                 ) {
                     val selectAllStringRes = if (isAllSelected) Res.string.action_deselect_all else Res.string.action_select_all
                     Icon(vectorResource(Res.drawable.done_all_24px), contentDescription = stringResource(selectAllStringRes), tint = MiuixTheme.colorScheme.onBackground)
                 }
 
-                IconButton(
+                MiuixGlassTopActionButton(
                     onClick = {
                         if (selectedCourseNames.isNotEmpty()) {
                             coroutineScope.launch {
@@ -140,16 +142,18 @@ fun CourseNameListScreen(
                             }
                         }
                     },
-                    enabled = selectedCourseNames.isNotEmpty()
+                    enabled = selectedCourseNames.isNotEmpty(),
+                    modifier = Modifier.padding(end = 8.dp),
                 ) {
                     Icon(vectorResource(Res.drawable.delete_24px), contentDescription = stringResource(Res.string.a11y_delete), tint = MiuixTheme.colorScheme.onBackground)
                 }
             }
 
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = {
                     if (isSelectionMode) exitSelectionMode() else isSelectionMode = true
-                }
+                },
+                modifier = Modifier.padding(end = 8.dp),
             ) {
                 val descriptionRes = if (isSelectionMode) {
                     Res.string.a11y_exit_selection_mode
@@ -176,7 +180,6 @@ fun CourseNameListScreen(
                     Icon(
                         vectorResource(Res.drawable.add_24px),
                         contentDescription = stringResource(Res.string.action_add),
-                        tint = MiuixTheme.colorScheme.onBackground,
                     )
                 }
             }

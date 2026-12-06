@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
@@ -138,9 +139,10 @@ fun ComboScheduleEditScreen(
         else stringResource(Res.string.title_edit_combo_schedule),
         onBack = onBack,
         actions = {
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = { viewModel.save() },
-                enabled = !hasOverlapError && isNameValid
+                enabled = !hasOverlapError && isNameValid,
+                modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.save_24px),

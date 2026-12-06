@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -184,17 +185,20 @@ fun SingleScheduleEditScreen(
         else stringResource(Res.string.title_edit_exclusive_schedule),
         onBack = handleBackPress,
         actions = {
-            IconButton(onClick = {
-                editingTimeSlot = null
-                showEditBottomSheet = true
-            }) {
+            MiuixGlassTopActionButton(
+                onClick = {
+                    editingTimeSlot = null
+                    showEditBottomSheet = true
+                },
+                modifier = Modifier.padding(end = 8.dp),
+            ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.add_24px),
                     contentDescription = a11yAddTimeSlot,
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
             }
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = {
                     val sortedAndNumberedSlots = localTimeSlots
                         .sortedBy { parseLocalTimeSafely(it.startTime) }
@@ -212,7 +216,8 @@ fun SingleScheduleEditScreen(
                         slots = sortedAndNumberedSlots
                     )
                 },
-                enabled = isNameValid
+                enabled = isNameValid,
+                modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.save_24px),

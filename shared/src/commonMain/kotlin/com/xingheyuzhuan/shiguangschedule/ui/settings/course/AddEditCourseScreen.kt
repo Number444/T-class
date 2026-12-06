@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -133,7 +134,10 @@ fun AddEditCourseScreen(
         onBack = handleBackPress,
         actions = {
             if (uiState.isEditing) {
-                IconButton(onClick = viewModel::onDelete) {
+                MiuixGlassTopActionButton(
+                    onClick = viewModel::onDelete,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
                     Icon(
                         vectorResource(Res.drawable.delete_24px),
                         contentDescription = stringResource(Res.string.a11y_delete),
@@ -141,7 +145,7 @@ fun AddEditCourseScreen(
                     )
                 }
             }
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = {
                     if (uiState.name.isBlank()) {
                         ToastManager.show(nameEmptyText)
@@ -156,7 +160,8 @@ fun AddEditCourseScreen(
                         if (allValid) viewModel.onSave()
                         else ToastManager.show(toastTimeInvalid)
                     }
-                }
+                },
+                modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
                     vectorResource(Res.drawable.check_24px),

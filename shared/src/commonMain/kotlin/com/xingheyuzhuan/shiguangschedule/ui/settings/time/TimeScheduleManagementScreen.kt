@@ -3,7 +3,9 @@ package com.xingheyuzhuan.shiguangschedule.ui.settings.time
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
@@ -106,9 +109,10 @@ fun TimeScheduleManagementScreen(
         onBack = { if (isSelectionMode) exitSelectionMode() else onBack() },
         actions = {
             if (isSelectionMode) {
-                IconButton(
+                MiuixGlassTopActionButton(
                     enabled = selectedKeys.isNotEmpty(),
-                    onClick = { showDeleteConfirmDialog = true }
+                    onClick = { showDeleteConfirmDialog = true },
+                    modifier = Modifier.padding(end = 8.dp),
                 ) {
                     Icon(
                         imageVector = vectorResource(Res.drawable.delete_24px),
@@ -118,8 +122,8 @@ fun TimeScheduleManagementScreen(
                     )
                 }
             } else {
-                Box {
-                    IconButton(onClick = { showAddMenu = true }) {
+                Box(modifier = Modifier.padding(end = 8.dp)) {
+                    MiuixGlassTopActionButton(onClick = { showAddMenu = true }) {
                         Icon(
                             imageVector = vectorResource(Res.drawable.add_24px),
                             contentDescription = stringResource(Res.string.a11y_add_schedule_scheme),
@@ -261,7 +265,7 @@ private fun ScheduleCard(
             .alpha(if (isSelectionMode && isExclusive) 0.5f else 1.0f)
             .then(
                 if (isSelectionMode && isMultiSelected) {
-                    Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
+                    Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, RoundedCornerShape(18.dp))
                 } else Modifier
             )
             .combinedClickable(
@@ -274,13 +278,9 @@ private fun ScheduleCard(
                     onLongClick()
                 }
             ),
-        cornerRadius = 16.dp,
+        cornerRadius = 18.dp,
         colors = MiuixCardDefaults.defaultColors(
-            color = if (item.isSelected) {
-                MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
-            } else {
-                MiuixTheme.colorScheme.surfaceContainer
-            }
+            color = MiuixTheme.colorScheme.surfaceContainer,
         ),
     ) {
         Row(
@@ -290,7 +290,7 @@ private fun ScheduleCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(36.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelectionMode) {
@@ -306,9 +306,15 @@ private fun ScheduleCard(
                         enabled = !isExclusive
                     )
                 } else {
-                    RadioButton(
-                        selected = item.isSelected,
-                        onClick = onSelect
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .border(
+                                width = if (item.isSelected) 6.dp else 1.5.dp,
+                                color = if (item.isSelected) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(10.dp),
+                            )
                     )
                 }
             }
@@ -317,11 +323,12 @@ private fun ScheduleCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = item.name ?: stringResource(Res.string.title_exclusive_schedule),
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
 
                 Row(
@@ -333,7 +340,7 @@ private fun ScheduleCard(
                     Text(
                         text = item.createdAtFormatted ?: stringResource(Res.string.follow_course_table),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
@@ -343,23 +350,45 @@ private fun ScheduleCard(
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 非专属作息（公共作息、组合作息）在编辑按钮左侧展示复制按钮
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (!isExclusive) {
-                        IconButton(onClick = onCopy) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(
+                                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                    shape = RoundedCornerShape(10.dp),
+                                )
+                                .clickable(onClick = onCopy),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
                                 imageVector = vectorResource(Res.drawable.content_copy_24px),
                                 contentDescription = stringResource(Res.string.action_copy),
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
 
-                    IconButton(onClick = onEdit) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            .clickable(onClick = onEdit),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             imageVector = vectorResource(Res.drawable.edit_24px),
                             contentDescription = stringResource(Res.string.a11y_edit_schedule),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -373,18 +402,18 @@ private fun ScheduleTypeTag(type: ScheduleType) {
     val (textRes, containerColor, contentColor) = when (type) {
         ScheduleType.EXCLUSIVE -> Triple(
             Res.string.schedule_type_exclusive,
-            MaterialTheme.colorScheme.tertiaryContainer,
-            MaterialTheme.colorScheme.onTertiaryContainer
+            MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
+            MiuixTheme.colorScheme.primary,
         )
         ScheduleType.PUBLIC -> Triple(
             Res.string.schedule_type_public,
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer
+            MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         ScheduleType.COMBO -> Triple(
             Res.string.schedule_type_combo,
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 

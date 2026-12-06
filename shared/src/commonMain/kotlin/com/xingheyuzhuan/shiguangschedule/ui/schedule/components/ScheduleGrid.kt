@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.ScheduleModeProto
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.blur.Backdrop
 import org.jetbrains.compose.resources.stringArrayResource
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.week_days_short_names
@@ -47,6 +48,7 @@ fun ScheduleGrid(
     style: ScheduleGridStyleComposed,
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 0.dp,
+    backdrop: Backdrop? = null,
 ) {
     val currentActions by rememberUpdatedState(actions)
 
@@ -174,8 +176,20 @@ fun ScheduleGrid(
             }
         }
 
-        Column(Modifier.fillMaxSize()) {
-            DayHeader(style, displayDays, viewState.dates, viewState.currentYear, viewState.currentWeek, viewState.todayIndex, gridLineColor, pageTextColor, pageSubTextColor, strokeWidthPx)
+        Column(Modifier.fillMaxSize().padding(top = 4.dp)) {
+            DayHeader(
+                style = style,
+                displayDays = displayDays,
+                dates = viewState.dates,
+                currentYear = viewState.currentYear,
+                currentWeek = viewState.currentWeek,
+                todayIndex = viewState.todayIndex,
+                lineColor = gridLineColor,
+                textColor = pageTextColor,
+                subTextColor = pageSubTextColor,
+                strokeWidthPx = strokeWidthPx,
+                backdrop = backdrop,
+            )
 
             Row(
                 modifier = Modifier
@@ -190,7 +204,8 @@ fun ScheduleGrid(
                     currentSectionIndex = viewState.currentSectionIndex, textColor = pageTextColor,
                     subTextColor = pageSubTextColor, strokeWidthPx = strokeWidthPx,
                     activeDragHour = activeDragHour,
-                    activeDragMinuteStr = activeDragMinuteStr
+                    activeDragMinuteStr = activeDragMinuteStr,
+                    backdrop = backdrop,
                 )
 
                 Layout(

@@ -101,4 +101,5 @@ message ScheduleGridStyleProto {
   optional string background_image_path = 19 [deprecated = true];
 
   optional WidgetStyleProto widget_style = 28;   // 小组件样式配置
+  optional float background_blur_radius_dp = 29; // 课表背景壁纸高斯模糊半径 (DP)
 }

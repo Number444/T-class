@@ -115,8 +115,22 @@ object NavigationBarController {
     var isHiddenRequested by mutableStateOf(false)
         private set
 
+    var popupOcclusionCount by mutableIntStateOf(0)
+        private set
+
+    val isOccludedByPopup: Boolean
+        get() = popupOcclusionCount > 0
+
     fun requestHidden(hidden: Boolean) {
         isHiddenRequested = hidden
+    }
+
+    fun pushPopupOcclusion() {
+        popupOcclusionCount += 1
+    }
+
+    fun popPopupOcclusion() {
+        popupOcclusionCount = (popupOcclusionCount - 1).coerceAtLeast(0)
     }
 }
 
@@ -218,8 +232,9 @@ private fun CompactNavigation(
     }
     val dropdownHostState = remember { GlassDropdownHostState() }
 
-    val showNavigation = !NavigationBarController.isHiddenRequested &&
+    val reserveNavigationSpace = !NavigationBarController.isHiddenRequested &&
         currentDestination is Destination.MainDestination
+    val showNavigation = reserveNavigationSpace && !NavigationBarController.isOccludedByPopup
     val selectedIndex = navItems.indexOfFirst { it.destination == currentTopLevel }.coerceAtLeast(0)
     val glassItems = remember(navItems, selectedIndex) {
         navItems.mapIndexed { idx, item ->
@@ -234,7 +249,7 @@ private fun CompactNavigation(
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalScaffoldPadding provides
-                if (showNavigation) PaddingValues(bottom = clearance) else PaddingValues(0.dp),
+                if (reserveNavigationSpace) PaddingValues(bottom = clearance) else PaddingValues(0.dp),
             LocalPageBackdrop provides backdrop,
             LocalGlassDropdownHost provides dropdownHostState,
         ) {

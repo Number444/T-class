@@ -23,8 +23,8 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.LocalPageBackdrop
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSegmentedTabs
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
-import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -146,7 +146,7 @@ fun ContributionTabs(
         stringResource(Res.string.tab_app_development)
     )
 
-    MiuixTabRow(
+    MiuixSegmentedTabs(
         tabs = tabs,
         selectedTabIndex = selectedTabIndex,
         onTabSelected = onTabSelected,

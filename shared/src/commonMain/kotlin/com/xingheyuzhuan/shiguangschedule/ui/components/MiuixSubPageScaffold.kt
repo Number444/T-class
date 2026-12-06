@@ -1,15 +1,21 @@
 package com.xingheyuzhuan.shiguangschedule.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -22,6 +28,10 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -65,14 +75,15 @@ fun MiuixSubPageScaffold(
                         if (navigationIcon != null) {
                             navigationIcon()
                         } else {
-                            IconButton(
+                            MiuixGlassTopActionButton(
                                 onClick = onBack,
-                                modifier = Modifier.padding(start = 4.dp)
+                                modifier = Modifier.padding(start = 8.dp),
                             ) {
                                 Icon(
                                     imageVector = vectorResource(Res.drawable.arrow_back_24px),
                                     contentDescription = stringResource(Res.string.a11y_back),
                                     tint = MiuixTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
@@ -93,5 +104,46 @@ fun MiuixSubPageScaffold(
                 content(innerPadding)
             }
         }
+    }
+}
+
+/**
+ * 统一的 HyperOS 4 顶栏常驻圆形柔光玻璃操作按钮（不随顶栏滚动隐藏），
+ * 自动读取当前页面的 [LocalPageBackdrop]。
+ */
+@Composable
+fun MiuixGlassTopActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val backdrop = LocalPageBackdrop.current
+    if (backdrop != null) {
+        Box(
+            modifier = modifier
+                .size(40.dp)
+                .alpha(if (enabled) 1f else 0.38f)
+                .glassPanel(
+                    backdrop = backdrop,
+                    shape = GlassShape(20.dp),
+                    material = GlassTopAppBarDefaults.buttonMaterial(),
+                    stroke = GlassTopAppBarDefaults.buttonStroke(),
+                    shadow = GlassShadows.Regular,
+                    shading = false,
+                )
+                .clip(CircleShape)
+                .clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+    } else {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            content = content,
+        )
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
@@ -109,9 +110,9 @@ fun CourseInstanceListScreen(
         },
         onBack = if (isSelectionMode) viewModel::toggleSelectionMode else onNavigateBack,
         navigationIcon = {
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = if (isSelectionMode) viewModel::toggleSelectionMode else onNavigateBack,
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = 8.dp),
             ) {
                 Icon(
                     if (isSelectionMode) vectorResource(Res.drawable.close_24px) else vectorResource(Res.drawable.arrow_back_24px),
@@ -126,21 +127,28 @@ fun CourseInstanceListScreen(
                 val selectedCount = selectedCourseIds.size
                 val isAllSelected = totalCount > 0 && selectedCount == totalCount
 
-                IconButton(onClick = viewModel::toggleSelectAll, enabled = totalCount > 0) {
+                MiuixGlassTopActionButton(
+                    onClick = viewModel::toggleSelectAll,
+                    enabled = totalCount > 0,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
                     val selectAllStringRes = if (isAllSelected) Res.string.action_deselect_all else Res.string.action_select_all
                     Icon(vectorResource(Res.drawable.done_all_24px), contentDescription = stringResource(selectAllStringRes), tint = MiuixTheme.colorScheme.onBackground)
                 }
 
-                IconButton(onClick = {
-                    scope.launch { viewModel.deleteSelectedCourses() }
-                }, enabled = selectedCount > 0) {
+                MiuixGlassTopActionButton(
+                    onClick = { scope.launch { viewModel.deleteSelectedCourses() } },
+                    enabled = selectedCount > 0,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
                     Icon(vectorResource(Res.drawable.delete_24px), contentDescription = null, tint = MiuixTheme.colorScheme.onBackground)
                 }
             }
 
-            IconButton(
+            MiuixGlassTopActionButton(
                 onClick = viewModel::toggleSelectionMode,
-                enabled = courseInstances.isNotEmpty() || isSelectionMode
+                enabled = courseInstances.isNotEmpty() || isSelectionMode,
+                modifier = Modifier.padding(end = 8.dp),
             ) {
                 val descriptionRes = if (isSelectionMode) Res.string.a11y_exit_selection_mode else Res.string.a11y_enter_selection_mode
                 Icon(vectorResource(Res.drawable.menu_open_24px), contentDescription = stringResource(descriptionRes), tint = MiuixTheme.colorScheme.onBackground)
@@ -152,7 +160,6 @@ fun CourseInstanceListScreen(
                     Icon(
                         vectorResource(Res.drawable.add_24px),
                         contentDescription = stringResource(Res.string.action_add),
-                        tint = MiuixTheme.colorScheme.onBackground,
                     )
                 }
             }
