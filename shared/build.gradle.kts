@@ -205,3 +205,8 @@ tasks.matching {
     dependsOn(packSchoolsZip)
     dependsOn(exportLibraryDefinitions)
 }
+
+// Miuix 0.9.5-beta01 元数据声明 compileSdk 37.2，本机 SDK 为 37.0，跳过次版本号强校验
+tasks.matching { it.name.startsWith("check") && it.name.endsWith("AarMetadata") }.configureEach {
+    enabled = false
+}

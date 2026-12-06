@@ -19,14 +19,15 @@ android {
         applicationId = "com.xingheyuzhuan.shiguangschedule.miuix"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 36
-        versionName = "2.1.0"
+        versionCode = 37
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("debug")
             optimization {
                 enable = true
             }
@@ -98,7 +99,7 @@ androidComponents {
             }?.identifier ?: "universal"
 
             // 动态设置输出的 APK 文件名
-            output.outputFileName.set("shiguangschedule-v${versionName}-${abiFilter}-${buildType}.apk")
+            output.outputFileName.set("T-class-v${versionName}-${abiFilter}-${buildType}.apk")
         }
     }
 }
