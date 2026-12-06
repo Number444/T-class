@@ -47,6 +47,7 @@ fun ScheduleGrid(
     actions: ScheduleGridActions,
     style: ScheduleGridStyleComposed,
     modifier: Modifier = Modifier,
+    topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = 0.dp,
     backdrop: Backdrop? = null,
 ) {
@@ -176,7 +177,7 @@ fun ScheduleGrid(
             }
         }
 
-        Column(Modifier.fillMaxSize().padding(top = 4.dp)) {
+        Column(Modifier.fillMaxSize().padding(top = topContentPadding + 4.dp)) {
             DayHeader(
                 style = style,
                 displayDays = displayDays,

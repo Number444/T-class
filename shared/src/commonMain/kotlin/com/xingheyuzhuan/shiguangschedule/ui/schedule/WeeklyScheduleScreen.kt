@@ -393,7 +393,6 @@ private fun WeeklyScheduleContentLoaded(
                 modifier = Modifier
                     .padding(
                         start = scaffoldInnerPadding.calculateStartPadding(LayoutDirection.Ltr),
-                        top = scaffoldInnerPadding.calculateTopPadding(),
                         end = scaffoldInnerPadding.calculateEndPadding(LayoutDirection.Ltr)
                     )
                     .fillMaxSize(),
@@ -587,6 +586,7 @@ private fun WeeklyScheduleContentLoaded(
                     viewState = gridViewState,
                     actions = gridActions,
                     style = composedStyle,
+                    topContentPadding = scaffoldInnerPadding.calculateTopPadding(),
                     bottomContentPadding = systemNavigationBarInset + navigationBarClearance,
                     backdrop = scheduleBackdrop,
                 )
