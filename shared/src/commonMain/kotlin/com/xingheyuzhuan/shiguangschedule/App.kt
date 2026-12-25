@@ -1,6 +1,8 @@
 package com.xingheyuzhuan.shiguangschedule
 
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,6 +10,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -92,28 +96,26 @@ fun AppNavigation(startDestination: Destination) {
 
     val topLevelRoutes = remember {
         listOf<Destination.MainDestination>(
-            Destination.CourseSchedule,
             Destination.TodaySchedule,
+            Destination.CourseSchedule,
             Destination.Settings
         )
     }
 
-    // 每个一级页面一个独立且可持久化的 typed 栈
-    val backStacks = topLevelRoutes.associateWith { start ->
-        rememberSerializable(serializer = serializer()) {
-            NavBackStack<Destination>(start)
-        }
+    // 单一根栈：栈底为统一首页容器 MainHome，二级页面依次压栈
+    val backStack = rememberSerializable(serializer = serializer()) {
+        NavBackStack<Destination>(Destination.MainHome)
     }
 
     val currentTopLevelState = rememberSaveable(
         saver = Saver(
-            save = { topLevelRoutes.indexOf(it.value) },
+            save = { topLevelRoutes.indexOf(it.value).coerceAtLeast(0) },
             restore = { mutableStateOf(topLevelRoutes[it.coerceIn(topLevelRoutes.indices)]) }
         )
     ) { mutableStateOf(startTopLevel) }
     // 跨重组保持稳定，使导航回调引用稳定
-    val navigationState = remember(startTopLevel, topLevelRoutes) {
-        NavigationState(startTopLevel, currentTopLevelState, backStacks)
+    val navigationState = remember(startTopLevel, backStack) {
+        NavigationState(startTopLevel, currentTopLevelState, backStack)
     }
     val navigator = remember(navigationState) { Navigator(navigationState) }
 
@@ -148,15 +150,6 @@ fun AppNavigation(startDestination: Destination) {
         if (isCompact) {
             slideInHorizontally(initialOffsetX = { it }, animationSpec = slideAnimSpec) togetherWith
                     slideOutHorizontally(targetOffsetX = { -it / 3 }, animationSpec = slideAnimSpec) + fadeOut()
-        } else {
-            fadeIn(animationSpec = tween(150)) togetherWith ExitTransition.None
-        }
-    }
-
-    val slideBackwardTabSpec = remember(isCompact) {
-        if (isCompact) {
-            slideInHorizontally(initialOffsetX = { -it }, animationSpec = slideAnimSpec) togetherWith
-                    slideOutHorizontally(targetOffsetX = { it / 3 }, animationSpec = slideAnimSpec) + fadeOut()
         } else {
             fadeIn(animationSpec = tween(150)) togetherWith ExitTransition.None
         }
@@ -201,6 +194,15 @@ fun AppNavigation(startDestination: Destination) {
                 }
             }
         ) {
+            entry<Destination.MainHome> {
+                MainHomePager(
+                    topLevelRoutes = topLevelRoutes,
+                    currentTopLevel = navigationState.currentTopLevel,
+                    isCompact = isCompact,
+                    onNavigate = onNavigate,
+                    onBack = onBack,
+                )
+            }
             commonEntryBuilder(
                 onNavigate = onNavigate,
                 onBack = onBack,
@@ -215,16 +217,69 @@ fun AppNavigation(startDestination: Destination) {
             entries = navigationState.toDecoratedEntries(entryProvider),
             onBack = onBack,
             modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                if (navigationState.isTabSwitching && navigationState.tabSwitchDirection < 0) {
-                    slideBackwardTabSpec
-                } else {
-                    slideForwardSpec
-                }
-            },
+            transitionSpec = { slideForwardSpec },
             popTransitionSpec = { popTransitionSpec },
             predictivePopTransitionSpec = { predictivePopTransitionSpec }
         )
+    }
+}
+
+/**
+ * 首页三位置统一容器：将「今日 / 课表 / 设置」真实并排在同一条水平轨道上，
+ * 由底部柔光玻璃胶囊栏驱动无过冲弹簧平移，跨页自然滑过中间课表页。
+ */
+@Composable
+private fun MainHomePager(
+    topLevelRoutes: List<Destination.MainDestination>,
+    currentTopLevel: Destination.MainDestination,
+    isCompact: Boolean,
+    onNavigate: (Destination) -> Unit,
+    onBack: () -> Unit,
+) {
+    val targetPage = topLevelRoutes.indexOf(currentTopLevel).coerceAtLeast(0)
+    val pagerState = rememberPagerState(
+        initialPage = targetPage,
+        pageCount = { topLevelRoutes.size },
+    )
+
+    LaunchedEffect(targetPage, isCompact) {
+        if (pagerState.currentPage != targetPage) {
+            if (isCompact) {
+                pagerState.animateScrollToPage(
+                    page = targetPage,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            } else {
+                pagerState.scrollToPage(targetPage)
+            }
+        }
+    }
+
+    HorizontalPager(
+        state = pagerState,
+        beyondViewportPageCount = 2,
+        userScrollEnabled = false,
+        modifier = Modifier.fillMaxSize(),
+    ) { page ->
+        when (topLevelRoutes[page]) {
+            Destination.TodaySchedule -> TodayScheduleScreen(
+                onNavigate = onNavigate,
+                onBack = onBack,
+            )
+            Destination.CourseSchedule -> WeeklyScheduleScreen(
+                onNavigate = onNavigate,
+                onBack = onBack,
+                isActiveTab = currentTopLevel == Destination.CourseSchedule,
+            )
+            Destination.Settings -> SettingsScreen(
+                onNavigate = onNavigate,
+                onBack = onBack,
+            )
+            Destination.MainHome -> Unit
+        }
     }
 }
 

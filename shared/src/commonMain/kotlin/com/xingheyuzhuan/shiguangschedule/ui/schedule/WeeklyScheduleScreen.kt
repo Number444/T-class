@@ -136,6 +136,7 @@ private const val INFINITE_PAGER_CENTER = Int.MAX_VALUE / 2
 fun WeeklyScheduleScreen(
     onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
+    isActiveTab: Boolean = true,
     viewModel: WeeklyScheduleViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -167,6 +168,7 @@ fun WeeklyScheduleScreen(
             WeeklyScheduleContentLoaded(
                 uiState = uiState,
                 viewModel = viewModel,
+                isActiveTab = isActiveTab,
                 onNavigate = onNavigate,
             )
         }
@@ -177,6 +179,7 @@ fun WeeklyScheduleScreen(
 private fun WeeklyScheduleContentLoaded(
     uiState: WeeklyScheduleUiState,
     viewModel: WeeklyScheduleViewModel,
+    isActiveTab: Boolean,
     onNavigate: (Destination) -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -272,8 +275,12 @@ private fun WeeklyScheduleContentLoaded(
     val dynamicBottomOffset = systemNavigationBarInset + navigationBarClearance
 
     val floatingVisible = floatingCourse != null
-    DisposableEffect(floatingVisible) {
-        NavigationBarController.requestHidden(floatingVisible)
+    DisposableEffect(floatingVisible, isActiveTab) {
+        if (isActiveTab) {
+            NavigationBarController.requestHidden(floatingVisible)
+        } else {
+            NavigationBarController.requestHidden(false)
+        }
         onDispose { NavigationBarController.requestHidden(false) }
     }
 

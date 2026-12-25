@@ -185,7 +185,7 @@ fun AdaptiveNavigationScaffold(
         currentWindowAdaptiveInfoV2()
     )
 
-    LaunchedEffect(currentDestination) {
+    LaunchedEffect(currentDestination, currentTopLevel) {
         NavigationBarController.requestHidden(false)
     }
 
@@ -233,6 +233,12 @@ private fun CompactNavigation(
     }
     val dropdownHostState = remember { GlassDropdownHostState() }
     val dismissDropdown = remember(dropdownHostState) { { dropdownHostState.dismissFromOutside() } }
+
+    LaunchedEffect(currentDestination, currentTopLevel) {
+        if (dropdownHostState.show) {
+            dropdownHostState.dismissFromOutside()
+        }
+    }
 
     val reserveNavigationSpace = !NavigationBarController.isHiddenRequested &&
         currentDestination is Destination.MainDestination

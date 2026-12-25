@@ -17,7 +17,8 @@ sealed interface Destination : NavKey {
     sealed interface IosDestination : Destination
     sealed interface DesktopDestination : Destination
 
-    // --- 一级导航页面（底栏对应页面） ---
+    // --- 一级导航页面（统一首页容器 + 底栏三位置标识） ---
+    @Serializable data object MainHome : MainDestination
     @Serializable data object CourseSchedule : MainDestination
     @Serializable data object Settings : MainDestination
     @Serializable data object TodaySchedule : MainDestination

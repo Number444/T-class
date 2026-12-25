@@ -10,97 +10,72 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 
-/** 多栈导航状态容器：每个一级页面持有独立 back stack，切换 tab 不清空历史。 */
+/** 导航状态容器：单根栈承载 MainHome 及二级页面，一级三位置由 currentTopLevel 驱动同一界面的 HorizontalPager 平移。 */
 class NavigationState(
     val startRoute: Destination.MainDestination,
     currentTopLevel: MutableState<Destination.MainDestination>,
-    val backStacks: Map<Destination.MainDestination, NavBackStack<Destination>>
+    val backStack: NavBackStack<Destination>
 ) {
-    /** 当前选中的一级页面（tab）。 */
+    /** 当前选中的一级位置（今日 / 课表 / 设置）。 */
     var currentTopLevel: Destination.MainDestination by currentTopLevel
 
-    /** 最近一次导航是否为一级 Tab 切换，以及方向（1 = 向右切，-1 = 向左切）。 */
-    var isTabSwitching: Boolean = false
-    var tabSwitchDirection: Int = 1
-
-    /** 当前一级页面对应的 back stack。 */
-    val currentBackStack: NavBackStack<Destination>
-        get() = backStacks.getValue(currentTopLevel)
-
-    /** 将各栈转换为带独立 decorator 的 NavEntry 列表，各 tab 状态互不干扰。 */
+    /** 将栈转换为带独立 decorator 的 NavEntry 列表，二级页面与首页状态互不干扰。 */
     @Composable
     fun toDecoratedEntries(
         entryProvider: (Destination) -> NavEntry<Destination>
     ): List<NavEntry<Destination>> {
-        val decoratedEntries = backStacks.mapValues { (_, stack) ->
-            val decorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator<Destination>(),
-                rememberViewModelStoreNavEntryDecorator<Destination>()
-            )
-            rememberDecoratedNavEntries(
-                backStack = stack,
-                entryDecorators = decorators,
-                entryProvider = entryProvider
-            )
-        }
-        // 仅渲染当前栈，一级页面无前置 entry，系统返回可自然退出。
-        return decoratedEntries.getValue(currentTopLevel)
+        val decorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator<Destination>(),
+            rememberViewModelStoreNavEntryDecorator<Destination>()
+        )
+        return rememberDecoratedNavEntries(
+            backStack = backStack,
+            entryDecorators = decorators,
+            entryProvider = entryProvider
+        )
     }
 }
 
 /** 导航操作器：负责修改 [NavigationState]，自身不保存可变状态。 */
 class Navigator(private val state: NavigationState) {
-    companion object {
-        /** 底栏从左到右的一级页面顺序，用于计算切换动画方向。 */
-        private val TAB_ORDER = listOf<Destination.MainDestination>(
-            Destination.TodaySchedule,
-            Destination.CourseSchedule,
-            Destination.Settings,
-        )
-    }
-
-    /** 切 tab 时清理来源栈；二级页面压入当前栈。 */
+    /** 切一级位置时平滑更新 currentTopLevel 并清理二级栈；二级页面压入当前栈。 */
     fun navigate(route: Destination) {
         if (route is Destination.MainDestination) {
-            if (state.currentTopLevel != route) {
-                val fromIdx = TAB_ORDER.indexOf(state.currentTopLevel)
-                val toIdx = TAB_ORDER.indexOf(route)
-                state.isTabSwitching = true
-                state.tabSwitchDirection = if (toIdx >= fromIdx) 1 else -1
-                clearCurrentStack()
+            if (route != Destination.MainHome) {
+                state.currentTopLevel = route
             }
-            state.currentTopLevel = route
+            clearSecondaryStack()
         } else {
-            state.isTabSwitching = false
-            state.tabSwitchDirection = 1
-            val stack = state.currentBackStack
+            val stack = state.backStack
             if (stack.lastOrNull() != route) stack.add(route)
         }
     }
 
-    /** 外部入口专用：切到指定 tab 并把目标压入该 tab 的栈。 */
+    /** 外部入口专用：切到指定一级位置并把目标压入二级栈。 */
     fun navigateExternal(targetTab: Destination.MainDestination, route: Destination) {
-        state.currentTopLevel = targetTab
-        val stack = state.backStacks[targetTab] ?: return
+        if (targetTab != Destination.MainHome) {
+            state.currentTopLevel = targetTab
+        }
+        clearSecondaryStack()
+        val stack = state.backStack
         if (stack.lastOrNull() != route) stack.add(route)
     }
 
-    /** 只弹当前栈的二级页面；栈底交由系统返回退出。 */
+    /** 只弹二级页面；栈底 MainHome 交由系统返回退出。 */
     fun goBack() {
-        val stack = state.currentBackStack
-        val top = stack.lastOrNull() ?: return
-        if (top != state.currentTopLevel) {
+        val stack = state.backStack
+        if (stack.size > 1) {
             stack.removeLastOrNull()
         }
     }
 
-    /** 清空当前栈的二级页面，保留栈底一级页面。 */
-    fun clearCurrentStack() {
-        val stack = state.currentBackStack
+    /** 清空二级页面，保留栈底 MainHome。 */
+    fun clearSecondaryStack() {
+        val stack = state.backStack
         while (stack.size > 1) stack.removeLastOrNull()
     }
 
     /** 当前真正显示的页面（当前栈顶）。 */
     fun currentRoute(): Destination =
-        state.currentBackStack.lastOrNull() ?: state.currentTopLevel
+        state.backStack.lastOrNull() ?: Destination.MainHome
 }
