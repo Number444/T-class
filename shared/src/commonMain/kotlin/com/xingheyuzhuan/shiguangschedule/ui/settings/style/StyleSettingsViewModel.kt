@@ -19,11 +19,14 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiStat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -72,14 +75,21 @@ class StyleSettingsViewModel(
             initialValue = null
         )
 
+    // 实时调色预览覆盖层：滑动取色器时立即响应预览，并合并延迟落盘以防 DataStore 并发写卡顿
+    private val _liveColorMapsOverride = MutableStateFlow<List<DualColor>?>(null)
+    private var colorPersistJob: Job? = null
+
     // 订阅样式设置
-    val styleState: StateFlow<ScheduleGridStyleComposed?> = styleRepository.styleFlow
-        .map { it.toComposedStyle() }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
+    val styleState: StateFlow<ScheduleGridStyleComposed?> = combine(
+        styleRepository.styleFlow.map { it.toComposedStyle() },
+        _liveColorMapsOverride,
+    ) { persisted, overrideColors ->
+        if (overrideColors != null) persisted.copy(courseColorMaps = overrideColors) else persisted
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
 
     /**
      * 根据当前的 _isPreviewDark 状态，精确获取对应的深色或浅色壁纸路径字符串
@@ -103,17 +113,21 @@ class StyleSettingsViewModel(
             val configFlow = settings.currentCourseTableId.let { tableId ->
                 appSettingsRepository.getCourseTableConfigFlow(tableId)
             }
+            val is24HourFlow = styleRepository.styleFlow
+                .map { it.scheduleMode == ScheduleModeProto.TIME_24H_MODE }
+                .distinctUntilChanged()
 
-            combine(configFlow, styleRepository.styleFlow) { config, currentStyle ->
-                val dummyTableId = Uuid.random().toString()
-                val is24HourMode = currentStyle.scheduleMode == ScheduleModeProto.TIME_24H_MODE
+            combine(
+                configFlow.map { it?.showWeekends ?: true }.distinctUntilChanged(),
+                is24HourFlow,
+            ) { showWeekends, is24HourMode ->
+                val dummyTableId = "demo_preview_table"
                 val todayDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
                 WeeklyScheduleUiState(
-                    style = currentStyle,
                     currentMergedCourses = createDemoCourses(dummyTableId, is24HourMode),
                     timeSlots = createDemoTimeSlots(dummyTableId),
-                    showWeekends = config?.showWeekends ?: true,
+                    showWeekends = showWeekends,
                     totalWeeks = 20,
                     isSemesterSet = true,
                     semesterStartDate = todayDate,
@@ -221,16 +235,40 @@ class StyleSettingsViewModel(
     /**
      * 恢复默认设置 (但保留壁纸)
      */
-    fun resetStyleSettings() = viewModelScope.launch {
-        styleRepository.resetAllStyleSettingsExceptWallpaper()
+    fun resetStyleSettings() {
+        colorPersistJob?.cancel()
+        colorPersistJob = null
+        _liveColorMapsOverride.value = null
+        viewModelScope.launch {
+            styleRepository.resetAllStyleSettingsExceptWallpaper()
+        }
     }
 
     /**
      * 彻底重置所有 (包括深浅色所有壁纸)
      */
-    fun resetEverything() = viewModelScope.launch(Dispatchers.IO) {
-        removeAllWallpapers()
-        styleRepository.resetAllStyleSettings()
+    fun resetEverything() {
+        colorPersistJob?.cancel()
+        colorPersistJob = null
+        _liveColorMapsOverride.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            removeAllWallpapers()
+            styleRepository.resetAllStyleSettings()
+        }
+    }
+
+    /**
+     * 关闭调色板时立即刷盘，防止 80ms 防抖未完成前退出页面丢失修改。
+     */
+    fun flushColorUpdates() {
+        val pending = _liveColorMapsOverride.value ?: return
+        colorPersistJob?.cancel()
+        colorPersistJob = viewModelScope.launch {
+            styleRepository.setCourseColorMaps(pending)
+            if (_liveColorMapsOverride.value === pending) {
+                _liveColorMapsOverride.value = null
+            }
+        }
     }
 
     // --- 尺寸与边距 API ---
@@ -332,29 +370,29 @@ class StyleSettingsViewModel(
      * @param color 新颜色
      * @param isDark 是否为深色模式下的颜色
      */
-    fun updatePrimaryColor(index: Int, color: Color, isDark: Boolean) = viewModelScope.launch {
-        // 1. 获取当前 Repository 中最新的样式快照
-        val currentStyle = styleRepository.getStyleOnce()
-        // 2. 将 Proto 转出的 List 转换为 MutableList 以便修改
-        val updatedMaps = currentStyle.courseColorMaps.toMutableList()
+    fun updatePrimaryColor(index: Int, color: Color, isDark: Boolean) {
+        val baseList = _liveColorMapsOverride.value
+            ?: styleState.value?.courseColorMaps
+            ?: return
 
-        // 3. 安全检查：如果索引越界（比如初始列表为空），则填充默认值
+        val updatedMaps = baseList.toMutableList()
         if (index >= updatedMaps.size) {
             repeat(index - updatedMaps.size + 1) {
                 updatedMaps.add(DualColor(light = Color.Gray, dark = Color.Gray))
             }
         }
-
-        // 4. 更新对应索引位置的颜色
         val oldPair = updatedMaps[index]
-        updatedMaps[index] = if (isDark) {
-            oldPair.copy(dark = color)
-        } else {
-            oldPair.copy(light = color)
-        }
+        updatedMaps[index] = if (isDark) oldPair.copy(dark = color) else oldPair.copy(light = color)
+        _liveColorMapsOverride.value = updatedMaps
 
-        // 5. 调用 Repository 的 setCourseColorMaps 接口写回 DataStore
-        styleRepository.setCourseColorMaps(updatedMaps)
+        colorPersistJob?.cancel()
+        colorPersistJob = viewModelScope.launch {
+            delay(80)
+            styleRepository.setCourseColorMaps(updatedMaps)
+            if (_liveColorMapsOverride.value === updatedMaps) {
+                _liveColorMapsOverride.value = null
+            }
+        }
     }
 
     private fun createDemoCourses(dummyTableId: String, is24HourMode: Boolean): List<MergedCourseBlock> {
@@ -362,12 +400,14 @@ class StyleSettingsViewModel(
             listOf(
                 // 24小时绝对时间模式：全部是自定义时间（自由时间），需要携带具体的时间字符串
                 createBlock(
+                    courseId = "demo_24h_1",
                     tableId = dummyTableId, day = 1, start = 0.0f, end = 1.75f, name = "深夜研讨",
                     startSection = null, endSection = null,
                     isCustomTime = true, customStartTime = "00:00", customEndTime = "00:45",
                     colorInt = 0
                 ),
                 createBlock(
+                    courseId = "demo_24h_2",
                     tableId = dummyTableId, day = 2, start = 0.5f, end = 2.0f, name = "凌晨补录",
                     startSection = null, endSection = null,
                     isCustomTime = true, customStartTime = "01:00", customEndTime = "02:00",
@@ -378,6 +418,7 @@ class StyleSettingsViewModel(
             listOf(
                 // 传统节次模式 1：标准节次课程（对应第1节到第2节），isCustomTime 为 false，不传时间字符串
                 createBlock(
+                    courseId = "demo_sec_1",
                     tableId = dummyTableId, day = 1, start = 0f, end = 2f, name = "普通课程展示",
                     startSection = 1, endSection = 2,
                     isCustomTime = false, customStartTime = null, customEndTime = null,
@@ -385,6 +426,7 @@ class StyleSettingsViewModel(
                 ),
                 // 传统节次模式 2：精准自由时间演示（在传统表格里按绝对时间乱飞的非标准课程），isCustomTime 为 true
                 createBlock(
+                    courseId = "demo_sec_2",
                     tableId = dummyTableId, day = 2, start = 0.618f, end = 2.5f, name = "精准渲染演示",
                     startSection = null, endSection = null,
                     isCustomTime = true, customStartTime = "09:15", customEndTime = "11:05",
@@ -392,6 +434,7 @@ class StyleSettingsViewModel(
                 ),
                 // 传统节次模式 3：冲突课程 A（标准节次课程，对应第1节到第3节）
                 createBlock(
+                    courseId = "demo_sec_3",
                     tableId = dummyTableId, day = 3, start = 0f, end = 3f, name = "冲突课程 A",
                     startSection = 1, endSection = 3,
                     isCustomTime = false, customStartTime = null, customEndTime = null,
@@ -400,6 +443,7 @@ class StyleSettingsViewModel(
                 ),
                 // 传统节次模式 4：冲突课程 B（标准节次课程，对应第2节到第3节，非当前周降级显示）
                 createBlock(
+                    courseId = "demo_sec_4",
                     tableId = dummyTableId, day = 3, start = 1f, end = 3f, name = "冲突课程 B",
                     startSection = 2, endSection = 3,
                     isCustomTime = false, customStartTime = null, customEndTime = null,
@@ -412,6 +456,7 @@ class StyleSettingsViewModel(
     }
 
     private fun createBlock(
+        courseId: String,
         tableId: String,
         day: Int,
         start: Float,
@@ -428,7 +473,7 @@ class StyleSettingsViewModel(
         colorInt: Int
     ): MergedCourseBlock {
         val course = Course(
-            id = Uuid.random().toString(),
+            id = courseId,
             courseTableId = tableId,
             name = name,
             teacher = "老师",

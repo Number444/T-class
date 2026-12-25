@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -236,30 +237,39 @@ fun TimeSlotEditContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            tonalElevation = 3.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = currentTimeRange,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+            Text(
+                text = currentTimeRange,
+                style = MaterialTheme.typography.titleLarge,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassDialogButton(
+                    onClick = onDismiss,
+                    role = GlassDialogButtonRole.Normal,
+                    modifier = Modifier.weight(1f),
                 ) {
-                    TextButton(onClick = onDismiss) { Text(actionCancel) }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
+                    MiuixText(actionCancel)
+                }
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                    onClick = {
                         val startTimeObj = LocalTime(startHourState, startMinuteState)
                         val endTimeObj = LocalTime(endHourState, endMinuteState)
 
                         if (endTimeObj <= startTimeObj) {
                             ToastManager.show(toastEndTimeMustBeLater)
-                            return@Button
+                            return@GlassDialogButton
                         }
 
                         val hasConflict = existingTimeSlots.any { slot ->
@@ -271,7 +281,7 @@ fun TimeSlotEditContent(
 
                         if (hasConflict) {
                             ToastManager.show(toastTimeConflict)
-                            return@Button
+                            return@GlassDialogButton
                         }
 
                         onConfirm(
@@ -280,9 +290,9 @@ fun TimeSlotEditContent(
                             formatTime(endTimeObj),
                             aliasState.ifBlank { null }
                         )
-                    }) {
-                        Text(if (isEditing) actionSaveChanges else actionAdd)
                     }
+                ) {
+                    MiuixText(if (isEditing) actionSaveChanges else actionAdd)
                 }
             }
         }

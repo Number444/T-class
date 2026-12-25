@@ -29,7 +29,7 @@ class CompactNativeProvider : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        // 只有在确定不再需要后台更新时才取消
-        WorkManagerHelper.cancelAllWork(context)
+        // 仅在所有规格小组件均已移除时才取消后台任务
+        WorkManagerHelper.cancelWorkIfNoWidgets(context)
     }
 }

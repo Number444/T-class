@@ -1,5 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.ui.today
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xingheyuzhuan.shiguangschedule.data.db.main.Course
@@ -125,7 +126,8 @@ class TodayScheduleViewModel(
             CourseDisplayModel(
                 course = item.course,
                 startTime = item.course.customStartTime ?: startSlot?.startTime,
-                endTime = item.course.customEndTime ?: endSlot?.endTime
+                endTime = item.course.customEndTime ?: endSlot?.endTime,
+                courseWithWeeks = item
             )
         }.sortedWith(
             compareBy<CourseDisplayModel> { it.startTime ?: MAX_TIME_SORT_KEY }
@@ -144,16 +146,21 @@ class TodayScheduleViewModel(
     }
 }
 
+@Immutable
 data class CourseDisplayModel(
     val course: Course,
     val startTime: String?,
-    val endTime: String?
+    val endTime: String?,
+    val courseWithWeeks: CourseWithWeeks? = null
 )
 
 enum class TodayStatus { Normal, NoSemesterConfig, SemesterEnded, Vacation }
 
+@Immutable
 sealed class TodayUiState {
+    @Immutable
     data object Loading : TodayUiState()
+    @Immutable
     data class Success(
         val courses: List<CourseDisplayModel>,
         val weekIndex: Int,

@@ -67,9 +67,10 @@ fun AiCourseImportScreen(
     LaunchedEffect(uiState.resultMessage) {
         val msg = uiState.resultMessage
         if (!msg.isNullOrBlank()) {
+            val isSuccess = uiState.isImportSuccess
             ToastManager.show(msg)
             viewModel.consumeResultMessage()
-            if (uiState.isImportSuccess) {
+            if (isSuccess) {
                 onBack()
             }
         }
@@ -88,7 +89,11 @@ fun AiCourseImportScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (uiState.isImporting) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MiuixTheme.colorScheme.primary,
+                    trackColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+                )
             }
 
             // Step 1：复制提示词
@@ -230,30 +235,43 @@ fun AiCourseImportScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
+                                    .background(MiuixTheme.colorScheme.surface)
                                     .clickable { viewModel.clearInput() }
-                                    .padding(vertical = 6.dp),
+                                    .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
+                                MiuixText(
                                     text = "清空内容",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    fontSize = 13.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
                             }
                         }
 
                         uiState.parseError?.let { err ->
-                            Box(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFFE53935).copy(alpha = 0.10f))
                                     .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
+                                Text(
+                                    text = "解析失败",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFE53935),
+                                )
                                 Text(
                                     text = err,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color(0xFFE53935),
+                                )
+                                Text(
+                                    text = "建议：可直接让 AI「只输出完整 JSON，修复以上问题后重新生成」，再点击粘贴并解析。",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
                             }
                         }
@@ -281,8 +299,13 @@ fun AiCourseImportScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            val courseSummary = if (preview.uniqueCourseCount > 0 && preview.uniqueCourseCount != preview.courseCount) {
+                                "解析成功：共 ${preview.uniqueCourseCount} 门课程（${preview.courseCount} 条排课）"
+                            } else {
+                                "解析成功：共识别 ${preview.courseCount} 条课程记录"
+                            }
                             Text(
-                                text = "解析成功：共识别 ${preview.courseCount} 条课程记录",
+                                text = courseSummary,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MiuixTheme.colorScheme.primary,
@@ -291,7 +314,13 @@ fun AiCourseImportScreen(
                             val extras = buildList {
                                 if (preview.hasTimeSlots) add("含 ${preview.timeSlotCount} 节作息时间")
                                 else add("保留原课表作息时间")
-                                if (preview.hasConfig) add("含学期配置")
+                                preview.model.config?.let { cfg ->
+                                    if (!cfg.semesterStartDate.isNullOrBlank()) {
+                                        add("开学 ${cfg.semesterStartDate}")
+                                    } else {
+                                        add("含学期配置")
+                                    }
+                                }
                             }.joinToString(" · ")
                             Text(
                                 text = extras,
@@ -300,6 +329,9 @@ fun AiCourseImportScreen(
                             )
 
                             if (preview.sampleCourseNames.isNotEmpty()) {
+                                val suffix = if (preview.uniqueCourseCount > preview.sampleCourseNames.size) {
+                                    " 等 ${preview.uniqueCourseCount} 门"
+                                } else ""
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -308,8 +340,24 @@ fun AiCourseImportScreen(
                                         .padding(12.dp),
                                 ) {
                                     Text(
-                                        text = "课程预览：${preview.sampleCourseNames.joinToString("、")}",
+                                        text = "课程预览：${preview.sampleCourseNames.joinToString("、")}$suffix",
                                         style = MaterialTheme.typography.bodySmall,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+
+                            if (preview.warnings.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFFFF9800).copy(alpha = 0.12f))
+                                        .padding(10.dp),
+                                ) {
+                                    Text(
+                                        text = "提示：${preview.warnings.joinToString("；")}",
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MiuixTheme.colorScheme.onSurface,
                                     )
                                 }

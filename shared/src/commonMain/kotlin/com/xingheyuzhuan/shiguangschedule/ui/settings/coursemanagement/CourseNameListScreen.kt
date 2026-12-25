@@ -1,24 +1,26 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.coursemanagement
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
@@ -190,14 +192,19 @@ fun CourseNameListScreen(
                 modifier = Modifier.fillMaxSize().padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                Text(stringResource(Res.string.text_no_unique_courses_hint), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = stringResource(Res.string.text_no_unique_courses_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
         } else {
+            val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             // LazyVerticalGrid 实现两列网格布局
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize().padding(paddingValues),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = navBottom + 88.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -277,14 +284,14 @@ fun CourseNameCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(end = 32.dp, bottom = 8.dp),
+                    .padding(start = 6.dp, end = 34.dp, bottom = 6.dp),
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
@@ -292,15 +299,22 @@ fun CourseNameCard(
                 )
             }
 
-            // 右下角：实例数量 Badge
-            Badge(
-                content = { Text(instanceCount.toString(), style = MaterialTheme.typography.labelSmall) },
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            // 右下角：实例数量角标
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .sizeIn(minWidth = 20.dp, minHeight = 20.dp)
-            )
+                    .sizeIn(minWidth = 22.dp, minHeight = 22.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = instanceCount.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }

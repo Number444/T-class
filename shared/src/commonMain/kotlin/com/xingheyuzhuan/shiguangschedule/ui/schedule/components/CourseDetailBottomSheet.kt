@@ -44,10 +44,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -63,6 +65,8 @@ import shiguangschedule.shared.generated.resources.award_star_24px
 import shiguangschedule.shared.generated.resources.calendar_today_24px
 import shiguangschedule.shared.generated.resources.class_24px
 import shiguangschedule.shared.generated.resources.edit_24px
+import shiguangschedule.shared.generated.resources.label_courses_overlap
+import shiguangschedule.shared.generated.resources.label_credit
 import shiguangschedule.shared.generated.resources.label_section_range_suffix
 import shiguangschedule.shared.generated.resources.location_on_24px
 import shiguangschedule.shared.generated.resources.person_24px
@@ -107,7 +111,7 @@ fun CourseDetailBottomSheet(
     val singleLabel = stringResource(Res.string.action_single_week)
     val doubleLabel = stringResource(Res.string.action_double_week)
 
-    val uiModels = remember(block) {
+    val uiModels = remember(block, weekDaysFullNames, sectionSuffix, singleLabel, doubleLabel) {
         rawCoursesList.map { wrapper ->
             val course = wrapper.course
             val dayStr = weekDaysFullNames.getOrNull(course.day - 1) ?: ""
@@ -185,6 +189,8 @@ fun CourseDetailBottomSheet(
     val editIcon = vectorResource(Res.drawable.edit_24px)
     val editA11yText = stringResource(Res.string.a11y_edit)
 
+    val creditLabel = stringResource(Res.string.label_credit)
+
     MiuixGlassBottomSheet(
         onDismissRequest = onDismissRequest,
         enableNestedScroll = false,
@@ -214,6 +220,7 @@ fun CourseDetailBottomSheet(
                     ) {
                         CourseDetailItemContent(
                             model = uiModels[page],
+                            creditLabel = creditLabel,
                             classIcon = classIcon,
                             personIcon = personIcon,
                             locationIcon = locationIcon,
@@ -229,13 +236,24 @@ fun CourseDetailBottomSheet(
                 }
             }
             if (uiModels.size > 1) {
-                WormPagerIndicator(
-                    pagerState = pagerState,
-                    pageCount = uiModels.size,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 36.dp, bottom = 0.dp)
-                )
+                        .padding(top = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "${pagerState.currentPage + 1}/${uiModels.size} · ${stringResource(Res.string.label_courses_overlap, uiModels.size)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                    WormPagerIndicator(
+                        pagerState = pagerState,
+                        pageCount = uiModels.size,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }
@@ -340,6 +358,7 @@ private fun WormPagerIndicator(
 @Composable
 private fun CourseDetailItemContent(
     model: CourseDetailUIModel,
+    creditLabel: String,
     classIcon: ImageVector,
     personIcon: ImageVector,
     locationIcon: ImageVector,
@@ -360,12 +379,16 @@ private fun CourseDetailItemContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(end = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(classIcon, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(model.name, style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
+                Text(
+                    text = model.name,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
+                    color = MiuixTheme.colorScheme.onSurface
+                )
             }
 
             if (model.teacher.isNotBlank()) {
@@ -381,9 +404,17 @@ private fun CourseDetailItemContent(
             }
 
             DetailItem(scheduleIcon, model.dayStr) {
-                Column {
-                    Text(model.dayStr, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(model.timeStr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = model.dayStr,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MiuixTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = model.timeStr,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
                 }
             }
 
@@ -393,7 +424,7 @@ private fun CourseDetailItemContent(
                 } else {
                     "${model.credit}"
                 }
-                DetailItem(creditIcon, creditText)
+                DetailItem(creditIcon, "$creditLabel: $creditText")
             }
 
             if (!model.remark.isNullOrBlank()) {
@@ -405,8 +436,8 @@ private fun CourseDetailItemContent(
             onClick = { onEditClick(model.id) },
             modifier = Modifier.align(Alignment.TopEnd).size(40.dp),
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                containerColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
+                contentColor = MiuixTheme.colorScheme.primary
             )
         ) {
             Icon(editIcon, contentDescription = editA11yText, modifier = Modifier.size(20.dp))
@@ -420,7 +451,11 @@ private fun CourseDetailItemContent(
 @Composable
 private fun DetailItem(icon: ImageVector, text: String) {
     DetailItem(icon = icon, firstLineText = text) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MiuixTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -430,13 +465,17 @@ private fun DetailItem(icon: ImageVector, text: String) {
 @Composable
 private fun DetailItem(icon: ImageVector, firstLineText: String, content: @Composable () -> Unit) {
     val textMeasurer = rememberTextMeasurer()
-    val firstLineHeight = with(LocalDensity.current) {
-        textMeasurer.measure(
-            text = firstLineText.substringBefore('\n'),
-            style = MaterialTheme.typography.bodyLarge,
-            softWrap = false,
-            maxLines = 1
-        ).size.height.toDp()
+    val density = LocalDensity.current
+    val bodyLargeStyle = MaterialTheme.typography.bodyLarge
+    val firstLineHeight = remember(firstLineText, density, bodyLargeStyle) {
+        with(density) {
+            textMeasurer.measure(
+                text = firstLineText.substringBefore('\n'),
+                style = bodyLargeStyle,
+                softWrap = false,
+                maxLines = 1
+            ).size.height.toDp()
+        }
     }
     val iconTopPadding = ((firstLineHeight - 24.dp) / 2).coerceAtLeast(0.dp)
     val contentTopPadding = ((24.dp - firstLineHeight) / 2).coerceAtLeast(0.dp)
@@ -449,7 +488,7 @@ private fun DetailItem(icon: ImageVector, firstLineText: String, content: @Compo
             Icon(
                 icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(20.dp)
             )
         }

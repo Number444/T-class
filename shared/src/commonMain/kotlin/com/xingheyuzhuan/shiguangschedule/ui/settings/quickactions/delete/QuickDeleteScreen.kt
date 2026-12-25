@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,9 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -30,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -147,17 +144,23 @@ fun QuickDeleteScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (uiState.affectedCourses.isNotEmpty()) {
-                Surface(tonalElevation = 8.dp, shadowElevation = 8.dp) {
-                    Button(
-                        onClick = { showConfirmDialog = true },
+                Surface(
+                    color = MiuixTheme.colorScheme.surfaceContainer,
+                    shadowElevation = 6.dp,
+                ) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
-                        Icon(vectorResource(Res.drawable.delete_24px), null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(Res.string.confirm_delete))
+                        GlassDialogButton(
+                            onClick = { showConfirmDialog = true },
+                            role = GlassDialogButtonRole.Destructive,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            MiuixText(stringResource(Res.string.confirm_delete))
+                        }
                     }
                 }
             }
@@ -340,8 +343,9 @@ fun FilterBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 8.dp)
-                .padding(bottom = 24.dp)
+                .padding(bottom = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
 
@@ -398,8 +402,12 @@ fun FilterBottomSheet(
             }
 
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(Res.string.action_confirm))
+            GlassDialogButton(
+                onClick = onDismiss,
+                role = GlassDialogButtonRole.Primary,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MiuixText(stringResource(Res.string.action_confirm))
             }
         }
     }
@@ -423,6 +431,7 @@ fun DateRangePickerModal(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .heightIn(max = 520.dp)
         ) {
             DateRangePicker(
@@ -525,5 +534,5 @@ fun DeletePreviewCard(
  */
 private fun Long.toLocalDate(): LocalDate =
     Instant.fromEpochMilliseconds(this)
-        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .toLocalDateTime(TimeZone.UTC)
         .date

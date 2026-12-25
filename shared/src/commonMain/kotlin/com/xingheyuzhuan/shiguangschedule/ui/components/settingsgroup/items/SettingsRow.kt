@@ -2,12 +2,14 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -32,19 +34,24 @@ fun SettingsRow(
     enabled: Boolean = true,
     @Suppress("UNUSED_PARAMETER") shapes: ListItemShapes? = null,
 ) {
+    val inSettingsCard = LocalInMiuixSettingsCard.current
+    val normalizedSummary = subtitle?.takeIf { it.isNotEmpty() }
+    val endActions: (@Composable RowScope.() -> Unit)? = remember(trailing) {
+        trailing?.let { t -> { t() } }
+    }
     val rowContent: @Composable () -> Unit = {
         BasicComponent(
-            modifier = if (LocalInMiuixSettingsCard.current) modifier else Modifier.fillMaxWidth(),
+            modifier = if (inSettingsCard) modifier else Modifier.fillMaxWidth(),
             title = title,
-            summary = subtitle,
+            summary = normalizedSummary,
             startAction = leading,
-            endActions = trailing?.let { t -> { t() } },
+            endActions = endActions,
             onClick = onClick,
             enabled = enabled,
         )
     }
 
-    if (LocalInMiuixSettingsCard.current) {
+    if (inSettingsCard) {
         rowContent()
     } else {
         Card(modifier = modifier.fillMaxWidth()) {

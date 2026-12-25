@@ -6,28 +6,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeSlot
 import com.xingheyuzhuan.shiguangschedule.ui.components.NativeNumberPicker
 import com.xingheyuzhuan.shiguangschedule.ui.components.ToastManager
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import shiguangschedule.shared.generated.resources.Res
@@ -58,9 +58,9 @@ fun CourseTimePickerBottomSheet(
     timeSlots: List<TimeSlot>,
     onDismissRequest: () -> Unit
 ) {
-    var tempSelectedDay by remember { mutableIntStateOf(selectedDay) }
-    var tempStartSection by remember { mutableIntStateOf(startSection) }
-    var tempEndSection by remember { mutableIntStateOf(endSection) }
+    var tempSelectedDay by remember(selectedDay) { mutableIntStateOf(selectedDay) }
+    var tempStartSection by remember(startSection) { mutableIntStateOf(startSection) }
+    var tempEndSection by remember(endSection) { mutableIntStateOf(endSection) }
 
     val timeInvalidText = stringResource(Res.string.toast_time_invalid)
 
@@ -71,6 +71,7 @@ fun CourseTimePickerBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -82,13 +83,21 @@ fun CourseTimePickerBottomSheet(
             ) {
                 // 星期
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(Res.string.label_day_of_week), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = stringResource(Res.string.label_day_of_week),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     DayPicker(selectedDay = tempSelectedDay, onDaySelected = { tempSelectedDay = it })
                 }
                 // 开始节次
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(Res.string.label_start_section), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = stringResource(Res.string.label_start_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     SectionPicker(selectedSection = tempStartSection, onSectionSelected = {
                         tempStartSection = it
@@ -97,7 +106,11 @@ fun CourseTimePickerBottomSheet(
                 }
                 // 结束节次
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(Res.string.label_end_section), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = stringResource(Res.string.label_end_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     SectionPicker(selectedSection = tempEndSection, onSectionSelected = { tempEndSection = it }, timeSlots = timeSlots)
                 }
@@ -105,20 +118,33 @@ fun CourseTimePickerBottomSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Button(
-                onClick = {
-                    if (tempStartSection > tempEndSection) {
-                        ToastManager.show(timeInvalidText)
-                    } else {
-                        onDaySelected(tempSelectedDay)
-                        onStartSectionChange(tempStartSection)
-                        onEndSectionChange(tempEndSection)
-                        onDismissRequest()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(Res.string.action_confirm))
+                GlassDialogButton(
+                    onClick = onDismissRequest,
+                    role = GlassDialogButtonRole.Normal,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(stringResource(Res.string.action_cancel))
+                }
+                GlassDialogButton(
+                    onClick = {
+                        if (tempStartSection > tempEndSection) {
+                            ToastManager.show(timeInvalidText)
+                        } else {
+                            onDaySelected(tempSelectedDay)
+                            onStartSectionChange(tempStartSection)
+                            onEndSectionChange(tempEndSection)
+                            onDismissRequest()
+                        }
+                    },
+                    role = GlassDialogButtonRole.Primary,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(stringResource(Res.string.action_confirm))
+                }
             }
         }
     }
@@ -141,16 +167,18 @@ fun CustomTimeRangePickerBottomSheet(
     val endTimeInvalidText = stringResource(Res.string.toast_end_time_must_be_later)
 
     fun parse(t: String) = t.split(":").let {
-        (it.getOrNull(0)?.toIntOrNull() ?: 8) to (it.getOrNull(1)?.toIntOrNull() ?: 0)
+        val h = (it.getOrNull(0)?.toIntOrNull() ?: 8).coerceIn(0, 23)
+        val m = (it.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, 59)
+        h to m
     }
 
     val (startH, startM) = parse(initialStartTime)
     val (endH, endM) = parse(initialEndTime)
 
-    var sH by remember { mutableIntStateOf(startH) }
-    var sM by remember { mutableIntStateOf(startM) }
-    var eH by remember { mutableIntStateOf(endH) }
-    var eM by remember { mutableIntStateOf(endM) }
+    var sH by remember(initialStartTime) { mutableIntStateOf(startH) }
+    var sM by remember(initialStartTime) { mutableIntStateOf(startM) }
+    var eH by remember(initialEndTime) { mutableIntStateOf(endH) }
+    var eM by remember(initialEndTime) { mutableIntStateOf(endM) }
 
     val hours = remember { (0..23).map { it.toString().padStart(2, '0') } }
     val minutes = remember { (0..59).map { it.toString().padStart(2, '0') } }
@@ -162,6 +190,7 @@ fun CustomTimeRangePickerBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -173,7 +202,7 @@ fun CustomTimeRangePickerBottomSheet(
                 Text(
                     text = startTimeLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
@@ -181,7 +210,7 @@ fun CustomTimeRangePickerBottomSheet(
                 Text(
                     text = endTimeLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
@@ -204,7 +233,7 @@ fun CustomTimeRangePickerBottomSheet(
                         onValueChange = { sH = it.toInt() }, // 拿到 "08" 转回 8 存入 sH
                         modifier = Modifier.weight(1f)
                     )
-                    Text(":", style = MaterialTheme.typography.titleMedium)
+                    Text(":", style = MaterialTheme.typography.titleMedium, color = MiuixTheme.colorScheme.onSurface)
                     NativeNumberPicker(
                         values = minutes,
                         selectedValue = sM.toString().padStart(2, '0'),
@@ -213,7 +242,12 @@ fun CustomTimeRangePickerBottomSheet(
                     )
                 }
 
-                Text("-", modifier = Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "-",
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
 
                 // 结束时间滚轮组
                 Row(
@@ -226,7 +260,7 @@ fun CustomTimeRangePickerBottomSheet(
                         onValueChange = { eH = it.toInt() },
                         modifier = Modifier.weight(1f)
                     )
-                    Text(":", style = MaterialTheme.typography.titleMedium)
+                    Text(":", style = MaterialTheme.typography.titleMedium, color = MiuixTheme.colorScheme.onSurface)
                     NativeNumberPicker(
                         values = minutes,
                         selectedValue = eM.toString().padStart(2, '0'),
@@ -237,27 +271,40 @@ fun CustomTimeRangePickerBottomSheet(
             }
 
             // 底部确认按钮
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            Button(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    val startTotal = sH * 60 + sM
-                    val endTotal = eH * 60 + eM
-
-                    if (startTotal >= endTotal) {
-                        ToastManager.show(endTimeInvalidText)
-                    } else {
-                        val startStr = "${sH.toString().padStart(2, '0')}:${sM.toString().padStart(2, '0')}"
-                        val endStr = "${eH.toString().padStart(2, '0')}:${eM.toString().padStart(2, '0')}"
-                        onTimeRangeSelected(startStr, endStr)
-                        onDismissRequest()
-                    }
-                }
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(confirmText)
+                GlassDialogButton(
+                    onClick = onDismissRequest,
+                    role = GlassDialogButtonRole.Normal,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(stringResource(Res.string.action_cancel))
+                }
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                    onClick = {
+                        val startTotal = sH * 60 + sM
+                        val endTotal = eH * 60 + eM
+
+                        if (startTotal >= endTotal) {
+                            ToastManager.show(endTimeInvalidText)
+                        } else {
+                            val startStr = "${sH.toString().padStart(2, '0')}:${sM.toString().padStart(2, '0')}"
+                            val endStr = "${eH.toString().padStart(2, '0')}:${eM.toString().padStart(2, '0')}"
+                            onTimeRangeSelected(startStr, endStr)
+                            onDismissRequest()
+                        }
+                    }
+                ) {
+                    MiuixText(confirmText)
+                }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
@@ -314,7 +361,18 @@ fun SectionPicker(
     val sortedSlots = remember(timeSlots) {
         timeSlots.sortedBy { it.number }
     }
-    val displayValues = sortedSlots.map { it.alias ?: it.number.toString() }
+    if (sortedSlots.isEmpty()) {
+        val fallbackSections = remember { (1..12).map { it.toString() } }
+        val selected = selectedSection.coerceIn(1, 12).toString()
+        NativeNumberPicker(
+            values = fallbackSections,
+            selectedValue = selected,
+            onValueChange = { value -> value.toIntOrNull()?.let(onSectionSelected) },
+            modifier = modifier
+        )
+        return
+    }
+    val displayValues = remember(sortedSlots) { sortedSlots.map { it.alias ?: it.number.toString() } }
     val currentSlot = sortedSlots.find { it.number == selectedSection } ?: sortedSlots.firstOrNull()
     val selectedValueText = currentSlot?.let { it.alias ?: it.number.toString() } ?: ""
 

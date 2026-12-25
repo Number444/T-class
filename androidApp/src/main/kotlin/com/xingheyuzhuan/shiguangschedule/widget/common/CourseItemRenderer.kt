@@ -1,15 +1,12 @@
 package com.xingheyuzhuan.shiguangschedule.widget.common
 
 import android.content.Context
-import android.content.res.ColorStateList
-import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.xingheyuzhuan.shiguangschedule.R
-import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
 import com.xingheyuzhuan.shiguangschedule.tool.createMaterialKolorScheme
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetCourseProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
@@ -66,9 +63,16 @@ object CourseItemRenderer {
         itemRv.setTextViewText(R.id.tv_course_name, course.name)
         itemRv.setTextViewText(R.id.tv_course_name_dark, course.name)
 
-        val timeText = "${course.start_time.take(5)}-${course.end_time.take(5)}"
-        itemRv.setTextViewText(R.id.tv_course_time, timeText)
-        itemRv.setTextViewText(R.id.tv_course_time_dark, timeText)
+        val timeText = SoftGlassWidgetStyleHelper.formatCourseTimeRange(course.start_time, course.end_time)
+        if (timeText.isEmpty()) {
+            itemRv.setViewVisibility(R.id.tv_course_time, View.GONE)
+            itemRv.setViewVisibility(R.id.tv_course_time_dark, View.GONE)
+        } else {
+            itemRv.setTextViewText(R.id.tv_course_time, timeText)
+            itemRv.setViewVisibility(R.id.tv_course_time, View.VISIBLE)
+            itemRv.setTextViewText(R.id.tv_course_time_dark, timeText)
+            itemRv.setViewVisibility(R.id.tv_course_time_dark, View.VISIBLE)
+        }
 
         // 3. 设置教室地点（遵循 hide_location 配置）
         val hideLocation = snapshot.style?.widget_style?.hide_location ?: false
@@ -95,46 +99,27 @@ object CourseItemRenderer {
         }
 
         // 5. 设置课程左侧指示条颜色
-        val colorInt = course.color_int
-        val colorPair = snapshot.style?.course_color_maps?.getOrNull(colorInt)
+        val widgetStyle = snapshot.style?.widget_style
+        val colorPair = snapshot.style?.course_color_maps?.getOrNull(course.color_int)
+        val (isDarkForLightId, isDarkForDarkId) = SoftGlassWidgetStyleHelper.resolveDualTreeDarkFlags(
+            widgetStyle?.theme_mode
+        )
 
-        if (colorPair != null) {
-            val themeMode = snapshot.style?.widget_style?.theme_mode
-
-            val isDarkForLightId = when (themeMode) {
-                WidgetThemeModeProto.WIDGET_THEME_DARK -> true
-                else -> false
-            }
-            val isDarkForDarkId = when (themeMode) {
-                WidgetThemeModeProto.WIDGET_THEME_LIGHT -> false
-                else -> true
-            }
-
-            // 常规视图指示条着色
-            val targetColorLight = (if (isDarkForLightId) colorPair.dark_color else colorPair.light_color).toInt()
-            setIndicatorTint(itemRv, R.id.course_indicator, targetColorLight)
-
-            // 暗色视图指示条着色
-            val targetColorDark = (if (isDarkForDarkId) colorPair.dark_color else colorPair.light_color).toInt()
-            setIndicatorTint(itemRv, R.id.course_indicator_dark, targetColorDark)
+        val targetColorLight = if (colorPair != null) {
+            (if (isDarkForLightId) colorPair.dark_color else colorPair.light_color).toInt()
+        } else {
+            0xFF73CAF8.toInt()
         }
+        SoftGlassWidgetStyleHelper.setImageTint(itemRv, R.id.course_indicator, targetColorLight)
+
+        val targetColorDark = if (colorPair != null) {
+            (if (isDarkForDarkId) colorPair.dark_color else colorPair.light_color).toInt()
+        } else {
+            0xFF73CAF8.toInt()
+        }
+        SoftGlassWidgetStyleHelper.setImageTint(itemRv, R.id.course_indicator_dark, targetColorDark)
 
         return itemRv
-    }
-
-    /**
-     * 设置指示条着色
-     */
-    private fun setIndicatorTint(rv: RemoteViews, viewId: Int, colorInt: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            rv.setColorStateList(
-                viewId,
-                "setImageTintList",
-                ColorStateList.valueOf(colorInt)
-            )
-        } else {
-            rv.setInt(viewId, "setColorFilter", colorInt)
-        }
     }
 
     /**
@@ -144,17 +129,10 @@ object CourseItemRenderer {
         val widgetStyle = snapshot.style?.widget_style
 
         val fontScale: Float = widgetStyle?.font_scale ?: 1.0f
-        val themeMode = widgetStyle?.theme_mode
         val seedColorLong = widgetStyle?.seed_color
-
-        val isDarkForLightId = when (themeMode) {
-            WidgetThemeModeProto.WIDGET_THEME_DARK -> true
-            else -> false
-        }
-        val isDarkForDarkId = when (themeMode) {
-            WidgetThemeModeProto.WIDGET_THEME_LIGHT -> false
-            else -> true
-        }
+        val (isDarkForLightId, isDarkForDarkId) = SoftGlassWidgetStyleHelper.resolveDualTreeDarkFlags(
+            widgetStyle?.theme_mode
+        )
 
         // 应用常规亮色布局文本与字体样式
         applyStyleForGroup(
@@ -200,48 +178,26 @@ object CourseItemRenderer {
         coursePositionId: Int,
         courseTeacherId: Int
     ) {
-        if (isSoftGlass) {
-            val pillBgRes = if (isDarkMode) {
-                R.drawable.widget_course_pill_bg_dark
-            } else {
-                R.drawable.widget_course_pill_bg_light
-            }
-            rv.setInt(rootCardId, "setBackgroundResource", pillBgRes)
-        }
-
-        val scheme = if (seedColorLong != null) {
-            createMaterialKolorScheme(darkTheme = isDarkMode, seedColor = Color(seedColorLong))
-        } else {
-            createMaterialKolorScheme(darkTheme = isDarkMode)
-        }
-
         val primaryTextColor: Int
         val secondaryTextColor: Int
         val hintTextColor: Int
 
-        if (seedColorLong == null) {
-            if (isSoftGlass) {
-                if (isDarkMode) {
-                    primaryTextColor = 0xFFF4F6FA.toInt()
-                    secondaryTextColor = 0xFFC5CBD6.toInt()
-                    hintTextColor = 0xFF949CA9.toInt()
-                } else {
-                    primaryTextColor = 0xFF141821.toInt()
-                    secondaryTextColor = 0xFF4B5565.toInt()
-                    hintTextColor = 0xFF6B7280.toInt()
-                }
-            } else {
-                // 默认极简模式
-                primaryTextColor = scheme.onSurface.toArgb()
-                secondaryTextColor = scheme.onSurfaceVariant.toArgb()
-                hintTextColor = scheme.outline.toArgb()
-            }
+        if (isSoftGlass) {
+            SoftGlassWidgetStyleHelper.applyCoursePillBackground(rv, rootCardId, isDarkMode)
+            val palette = SoftGlassWidgetStyleHelper.resolvePalette(isDarkMode, seedColorLong)
+            primaryTextColor = palette.primaryTextColor
+            secondaryTextColor = palette.secondaryTextColor
+            hintTextColor = palette.hintTextColor
+        } else if (seedColorLong == null) {
+            val scheme = createMaterialKolorScheme(darkTheme = isDarkMode)
+            primaryTextColor = scheme.onSurface.toArgb()
+            secondaryTextColor = scheme.onSurfaceVariant.toArgb()
+            hintTextColor = scheme.outline.toArgb()
         } else {
-            // 个性定制模式
-            val contentColor = scheme.onPrimaryContainer.toArgb()
-            primaryTextColor = contentColor
-            secondaryTextColor = contentColor
-            hintTextColor = contentColor
+            val palette = SoftGlassWidgetStyleHelper.resolvePalette(isDarkMode, seedColorLong)
+            primaryTextColor = palette.primaryTextColor
+            secondaryTextColor = palette.secondaryTextColor
+            hintTextColor = palette.hintTextColor
         }
 
         // 设置文本颜色
@@ -256,7 +212,7 @@ object CourseItemRenderer {
         val baseTimeSize = 10f
         val baseTeacherSize = 9f
 
-        val effectiveScale = if (fontScale > 0f) fontScale else 1.0f
+        val effectiveScale = (if (fontScale > 0f) fontScale else 1.0f).coerceIn(0.8f, 1.35f)
 
         rv.setTextViewTextSize(courseNameId, TypedValue.COMPLEX_UNIT_DIP, baseNameSize * effectiveScale)
         rv.setTextViewTextSize(coursePositionId, TypedValue.COMPLEX_UNIT_DIP, basePositionSize * effectiveScale)

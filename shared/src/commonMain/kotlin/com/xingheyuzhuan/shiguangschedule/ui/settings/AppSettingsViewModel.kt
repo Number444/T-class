@@ -116,7 +116,7 @@ class SettingsViewModel(
             val dateMillis = selectedDateMillis ?: return@launch
             uiState.value.courseConfig?.let { currentConfig ->
                 val selectedDate = Instant.fromEpochMilliseconds(dateMillis)
-                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    .toLocalDateTime(TimeZone.UTC).date
                 val newConfig = currentConfig.copy(
                     semesterStartDate = selectedDate.toString()
                 )

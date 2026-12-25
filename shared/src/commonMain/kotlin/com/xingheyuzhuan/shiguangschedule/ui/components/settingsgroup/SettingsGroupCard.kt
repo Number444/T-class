@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -41,7 +40,7 @@ fun SettingsGroupCard(
     val scope = remember(content) {
         SettingsGroupScope().apply(content)
     }
-    val itemCount = scope.items.size
+    if (scope.items.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (!title.isNullOrBlank()) {
@@ -53,11 +52,8 @@ fun SettingsGroupCard(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             CompositionLocalProvider(LocalInMiuixSettingsCard provides true) {
-                scope.items.forEachIndexed { index, itemComposable ->
-                    val shapes = ListItemDefaults.segmentedShapes(index = index, count = itemCount)
-                    CompositionLocalProvider(LocalItemShapes provides shapes) {
-                        itemComposable()
-                    }
+                scope.items.forEach { itemComposable ->
+                    itemComposable()
                 }
             }
         }

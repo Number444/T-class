@@ -2,6 +2,12 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.settings.additional
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,23 +106,30 @@ fun MoreOptionsScreen(
                 Text(
                     text = CUSTOM_APP_DISPLAY_NAME,
                     style = MaterialTheme.typography.headlineSmall,
+                    color = MiuixTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp
                 )
                 Text(
                     text = stringResource(Res.string.label_version_prefix, appVersionName),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
 
-            // 开发者模式开关，条件渲染，需单独成组
-            SettingsGroupCard {
-                item {
-                    DeveloperModeSettingItem(
-                        isDeveloperModeEnabled = isDeveloperModeEnabled,
-                        onDeveloperModeChanged = { viewModel.onDeveloperModeChanged(it) }
-                    )
+            // 开发者模式开关，条件渲染，避免关闭时残留空白卡片
+            AnimatedVisibility(
+                visible = isDeveloperModeEnabled,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = fadeOut(tween(300)) + shrinkVertically(tween(300)),
+            ) {
+                SettingsGroupCard {
+                    item {
+                        DeveloperModeSettingItem(
+                            isDeveloperModeEnabled = isDeveloperModeEnabled,
+                            onDeveloperModeChanged = viewModel::onDeveloperModeChanged
+                        )
+                    }
                 }
             }
 
@@ -150,7 +164,7 @@ fun MoreOptionsScreen(
                             Text(
                                 text = stringResource(uiState.appSettings.startScreen.labelRes),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MiuixTheme.colorScheme.primary
                             )
                         },
                         onClick = { showStartScreenDialog = true }

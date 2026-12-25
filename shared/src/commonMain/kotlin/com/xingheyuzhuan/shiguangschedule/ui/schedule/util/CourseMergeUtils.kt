@@ -6,6 +6,7 @@ import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.ScheduleMode
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.NormalizedCourse
 import kotlinx.datetime.LocalTime
+import kotlin.math.roundToInt
 
 object CourseMergeUtils {
 
@@ -66,7 +67,7 @@ object CourseMergeUtils {
     ): LocalTime {
         return when (mode) {
             ScheduleModeProto.TIME_24H_MODE -> {
-                val totalMinutes = (gridSection * 60f).toInt().coerceIn(0, 24 * 60 - 1)
+                val totalMinutes = (gridSection * 60f).roundToInt().coerceIn(0, 24 * 60 - 1)
                 val hour = totalMinutes / 60
                 val minute = totalMinutes % 60
                 LocalTime(hour, minute)
@@ -84,7 +85,7 @@ object CourseMergeUtils {
                     val sTime = LocalTime.parse(matchedSlot.startTime)
                     val eTime = LocalTime.parse(matchedSlot.endTime)
                     val totalDuration = (eTime.toSecondOfDay() - sTime.toSecondOfDay()) / 60
-                    val addedMinutes = (fraction * totalDuration).toInt()
+                    val addedMinutes = (fraction * totalDuration).roundToInt()
                     val totalSeconds = sTime.toSecondOfDay() + addedMinutes * 60
                     val finalHour = (totalSeconds / 3600) % 24
                     val finalMinute = (totalSeconds % 3600) / 60

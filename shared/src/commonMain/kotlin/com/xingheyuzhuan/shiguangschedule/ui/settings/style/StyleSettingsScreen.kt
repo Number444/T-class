@@ -43,7 +43,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -61,8 +60,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import shiguangschedule.shared.generated.resources.Res
-import shiguangschedule.shared.generated.resources.a11y_back
-import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.contrast_24px
 import shiguangschedule.shared.generated.resources.item_personalization
 
@@ -173,13 +170,6 @@ fun StyleSettingsScreen(
                                         .fillMaxSize()
                                         .layerBackdrop(previewBackdrop)
                                         .horizontalScroll(rememberScrollState())
-                                        .pointerInput(Unit) {
-                                            awaitPointerEventScope {
-                                                while (true) {
-                                                    awaitPointerEvent()
-                                                }
-                                            }
-                                        }
                                 ) {
                                     Box(modifier = Modifier.requiredWidth(windowWidthDp)) {
                                         ScheduleGridContent(
@@ -277,14 +267,28 @@ fun StyleSettingsScreen(
 
             // 颜色选择器底部弹窗
             if (showColorPicker) {
-                MiuixGlassBottomSheet(onDismissRequest = { showColorPicker = false }) {
-                    val initialColor = currentStyle.courseColorMaps.getOrNull(selectedColorIndex)?.let { pair ->
-                        if (isDarkTarget) pair.dark else pair.light
-                    } ?: Color.Gray
+                MiuixGlassBottomSheet(
+                    onDismissRequest = {
+                        viewModel.flushColorUpdates()
+                        showColorPicker = false
+                    }
+                ) {
+                    val initialColor = remember(selectedColorIndex, isDarkTarget) {
+                        currentStyle.courseColorMaps.getOrNull(selectedColorIndex)?.let { pair ->
+                            if (isDarkTarget) pair.dark else pair.light
+                        } ?: Color.Gray
+                    }
 
-                    var currentColorInPicker by remember { mutableStateOf(initialColor) }
+                    var currentColorInPicker by remember(selectedColorIndex, isDarkTarget) {
+                        mutableStateOf(initialColor)
+                    }
 
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(bottom = 12.dp),
+                    ) {
                         AdvancedColorPicker(
                             initialColor = initialColor,
                             config = ColorPickerConfig(showAlpha = false),
@@ -296,7 +300,6 @@ fun StyleSettingsScreen(
                                 ColorPreviewBox(currentColorInPicker, !isDarkTarget)
                             }
                         )
-                        Spacer(modifier = Modifier.navigationBarsPadding())
                     }
                 }
             }

@@ -1,6 +1,8 @@
 package com.xingheyuzhuan.shiguangschedule.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,27 +19,39 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.a11y_state_not_selected
 import shiguangschedule.shared.generated.resources.a11y_state_selected
 import kotlin.math.abs
+
+private val PickerTextStyle = TextStyle(
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.None
+    )
+)
 
 @Composable
 fun <T> NativeNumberPicker(
@@ -55,6 +69,7 @@ fun <T> NativeNumberPicker(
     require(visibleItemsCount >= 3 && visibleItemsCount % 2 != 0) {
         "可见项数量必须是大于等于 3 的奇数"
     }
+    if (values.isEmpty()) return
 
     val initialSelectedIndex = remember(values, selectedValue) {
         values.indexOf(selectedValue).coerceAtLeast(0)
@@ -93,19 +108,28 @@ fun <T> NativeNumberPicker(
 
     // 使用 SnapFlingBehavior 实现平滑吸附
     val snapFlingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val coroutineScope = rememberCoroutineScope()
+    val currentSelectedValue by rememberUpdatedState(selectedValue)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
 
-    // 逻辑部分：处理外部变更的平滑滚动
-    LaunchedEffect(initialSelectedIndex) {
-        // 只有在当前位置不一致且没有正在滚动时，才执行动画同步
-        if (listState.firstVisibleItemIndex != initialSelectedIndex || listState.firstVisibleItemScrollOffset != 0) {
-            if (!listState.isScrollInProgress) {
-                listState.animateScrollToItem(initialSelectedIndex)
-            }
+    val selectedColor = MaterialTheme.colorScheme.primary
+    val unselectedColor = MaterialTheme.colorScheme.onSurface
+
+    // 逻辑部分：处理外部变更的平滑滚动（若正在惯性滑动则等待停止后再对齐，避免与实时回调打架）
+    LaunchedEffect(initialSelectedIndex, values) {
+        if (initialSelectedIndex == centerIndex && listState.firstVisibleItemScrollOffset == 0) {
+            return@LaunchedEffect
+        }
+        if (listState.isScrollInProgress) {
+            snapshotFlow { listState.isScrollInProgress }.first { !it }
+        }
+        if (centerIndex != initialSelectedIndex || listState.firstVisibleItemScrollOffset != 0) {
+            listState.animateScrollToItem(initialSelectedIndex)
         }
     }
-    LaunchedEffect(centerIndex) {
-        if (centerIndex in values.indices && values[centerIndex] != selectedValue) {
-            onValueChange(values[centerIndex])
+    LaunchedEffect(centerIndex, values) {
+        if (centerIndex in values.indices && values[centerIndex] != currentSelectedValue) {
+            currentOnValueChange(values[centerIndex])
         }
     }
 
@@ -142,55 +166,54 @@ fun <T> NativeNumberPicker(
                 .height(itemHeight * visibleItemsCount),
             contentPadding = PaddingValues(vertical = itemHeight * (visibleItemsCount / 2))
         ) {
-            itemsIndexed(values) { index, item ->
+            itemsIndexed(
+                items = values,
+                key = { index, _ -> index }
+            ) { index, item ->
                 val isSelected = index == centerIndex
-                val distance = abs(index - currentScrollPosition)
-
-                // 线性插值计算样式
-                val (fontSize, textColor) = when {
-                    distance <= 1f -> {
-                        lerp(30.sp, 25.sp, distance) to
-                                lerp(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                    distance
-                                )
-                    }
-                    distance <= 2f -> {
-                        lerp(25.sp, 20.sp, distance - 1f) to
-                                lerp(
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                                    distance - 1f
-                                )
-                    }
-                    else -> 20.sp to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                }
+                val itemText = item.toString()
+                val interactionSource = remember { MutableInteractionSource() }
 
                 Box(
                     modifier = Modifier
                         .height(itemHeight)
                         .fillMaxWidth()
+                        .clickable(interactionSource = interactionSource, indication = null) {
+                            if (index in values.indices) {
+                                coroutineScope.launch { listState.animateScrollToItem(index) }
+                            }
+                        }
                         .semantics {
                             selected = isSelected
                             val stateText = if (isSelected) stateSelected else stateNotSelected
-                            contentDescription = "$item $stateText"
+                            contentDescription = "$itemText $stateText"
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = item.toString(),
-                        fontSize = fontSize,
-                        color = textColor,
+                        text = itemText,
+                        fontSize = 26.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) selectedColor else unselectedColor,
                         textAlign = TextAlign.Center,
-                        style = TextStyle(
-                            lineHeightStyle = LineHeightStyle(
-                                alignment = LineHeightStyle.Alignment.Center,
-                                trim = LineHeightStyle.Trim.None
-                            )
-                        ),
+                        style = PickerTextStyle,
                         modifier = Modifier
                             .offset(y = itemTextOffsetY)
+                            .graphicsLayer {
+                                val distance = abs(index - currentScrollPosition)
+                                val scale = when {
+                                    distance <= 1f -> 1.15f - 0.23f * distance
+                                    distance <= 2f -> 0.92f - 0.14f * (distance - 1f)
+                                    else -> 0.78f
+                                }
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = when {
+                                    distance <= 1f -> 1f - 0.32f * distance
+                                    distance <= 2f -> 0.68f - 0.30f * (distance - 1f)
+                                    else -> 0.38f
+                                }
+                            }
                     )
                 }
             }

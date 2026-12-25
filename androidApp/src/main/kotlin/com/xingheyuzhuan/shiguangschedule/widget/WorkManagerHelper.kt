@@ -27,13 +27,24 @@ object WorkManagerHelper {
             uiUpdateWorkRequest
         )
 
-        // 调度完整数据同步任务 (每天一次)
+        // 调度完整数据同步任务 (每天一次，已有调度时保持不重置计时)
         val fullDataSyncWorkRequest = PeriodicWorkRequestBuilder<FullDataSyncWorker>(1, TimeUnit.DAYS).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             FULL_DATA_SYNC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            ExistingPeriodicWorkPolicy.KEEP,
             fullDataSyncWorkRequest
         )
+    }
+
+    /**
+     * 仅当桌面上没有任何规格的小组件残留时，才取消后台定期任务。
+     */
+    fun cancelWorkIfNoWidgets(context: Context) {
+        if (!hasAnyActiveWidgets(context)) {
+            cancelAllWork(context)
+        } else {
+            Log.d("WidgetWorkManager", "仍有其他规格小组件在使用，保留定期后台任务")
+        }
     }
 
     fun cancelAllWork(context: Context) {

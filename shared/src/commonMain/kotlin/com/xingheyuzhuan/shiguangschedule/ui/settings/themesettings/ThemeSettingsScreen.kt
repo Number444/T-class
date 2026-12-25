@@ -4,26 +4,29 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdvancedColorPicker
@@ -53,9 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import shiguangschedule.shared.generated.resources.Res
-import shiguangschedule.shared.generated.resources.a11y_back
 import shiguangschedule.shared.generated.resources.action_reset
-import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.custom_color_title
 import shiguangschedule.shared.generated.resources.dark_primary_color
 import shiguangschedule.shared.generated.resources.dynamic_color_desc
@@ -158,6 +158,8 @@ fun ThemeSettingsScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }
@@ -171,21 +173,30 @@ private fun ColorPickerItem(
 ) {
     var showSheet by remember { mutableStateOf(false) }
 
-    Surface(
-        onClick = { showSheet = true },
-        shape = MaterialTheme.shapes.medium,
-        color = MiuixTheme.colorScheme.surfaceContainer
+    MiuixCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { showSheet = true },
+        cornerRadius = 18.dp,
+        colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
             Box(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
                     .background(currentColor)
+                    .border(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.6f), CircleShape)
             )
         }
     }
@@ -195,10 +206,21 @@ private fun ColorPickerItem(
             onDismissRequest = { showSheet = false },
             title = label,
             endAction = {
-                TextButton(onClick = onReset) {
-                    Icon(vectorResource(Res.drawable.refresh_24px), contentDescription = null, modifier = Modifier.size(18.dp))
+                TextButton(onClick = {
+                    onReset()
+                    showSheet = false
+                }) {
+                    Icon(
+                        vectorResource(Res.drawable.refresh_24px),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(Res.string.action_reset))
+                    Text(
+                        text = stringResource(Res.string.action_reset),
+                        color = MiuixTheme.colorScheme.primary,
+                    )
                 }
             },
         ) {
@@ -243,31 +265,35 @@ private fun DynamicColorToggle(
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit
 ) {
-    Surface(
-        onClick = { onEnabledChange(!enabled) },
-        shape = MaterialTheme.shapes.medium,
-        color = MiuixTheme.colorScheme.surfaceContainer
+    MiuixCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onEnabledChange(!enabled) },
+        cornerRadius = 18.dp,
+        colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(Res.string.dynamic_color_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(Res.string.dynamic_color_desc), style = MaterialTheme.typography.bodySmall)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.dynamic_color_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(Res.string.dynamic_color_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
             MiuixSwitch(checked = enabled, onCheckedChange = onEnabledChange)
         }
     }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
-    )
 }

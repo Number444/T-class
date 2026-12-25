@@ -1,33 +1,39 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.xingheyuzhuan.shiguangschedule.ui.settings.additional
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
-import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.SettingsGroupCard
+import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsRow
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import shiguangschedule.shared.generated.resources.Res
-import shiguangschedule.shared.generated.resources.a11y_back
-import shiguangschedule.shared.generated.resources.arrow_back_24px
+import shiguangschedule.shared.generated.resources.a11y_selected
+import shiguangschedule.shared.generated.resources.check_24px
 import shiguangschedule.shared.generated.resources.item_language_settings
 import shiguangschedule.shared.generated.resources.language_follow_system
 import shiguangschedule.shared.generated.resources.language_names
 import shiguangschedule.shared.generated.resources.language_tags
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 跨平台语言设置契约声明
@@ -79,33 +85,39 @@ fun LanguageSettingScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            languageList.forEach { item ->
-                // 判断单选选中状态
-                val isSelected = if (item.tag.isEmpty()) {
-                    currentTag.isEmpty()
-                } else {
-                    currentTag.startsWith(item.tag)
-                }
+            SettingsGroupCard {
+                languageList.forEach { item ->
+                    val isSelected = if (item.tag.isEmpty()) {
+                        currentTag.isEmpty()
+                    } else {
+                        currentTag.startsWith(item.tag)
+                    }
 
-                ListItem(
-                    modifier = Modifier.clickable {
-                        if (!isSelected) {
-                            currentTag = item.tag
-                            // 平台方法更新系统/平台语言
-                            PlatformLocaleManager.setLanguageTag(item.tag)
-                        }
-                    },
-                    headlineContent = { Text(text = item.name) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null
+                    item {
+                        SettingsRow(
+                            title = item.name,
+                            trailing = {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = vectorResource(Res.drawable.check_24px),
+                                        contentDescription = stringResource(Res.string.a11y_selected),
+                                        tint = MiuixTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                if (!isSelected) {
+                                    currentTag = item.tag
+                                    PlatformLocaleManager.setLanguageTag(item.tag)
+                                }
+                            },
                         )
                     }
-                )
+                }
             }
+            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }

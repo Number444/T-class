@@ -5,20 +5,16 @@ package com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemDefaults.SegmentedGap
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.SmallTitle
 
@@ -107,23 +103,25 @@ fun <T> SettingsGroupLazyColumn(
 
 @Composable
 private fun <T> rememberFlattenedItems(groups: List<SettingsGroup<T>>): List<FlatUiItem<T>> {
-    val result = mutableListOf<FlatUiItem<T>>()
-    groups.forEachIndexed { groupIndex, group ->
-        if (group.items.isEmpty()) return@forEachIndexed
-        if (!group.title.isNullOrBlank()) {
-            result.add(FlatUiItem.Header(groupIndex = groupIndex, title = group.title))
-        }
-        val size = group.items.size
-        group.items.forEachIndexed { itemIndex, item ->
-            result.add(
-                FlatUiItem.RowItem(
-                    groupIndex = groupIndex,
-                    itemIndex = itemIndex,
-                    data = item,
-                    groupSize = size
-                )
-            )
+    return remember(groups) {
+        buildList {
+            groups.forEachIndexed { groupIndex, group ->
+                if (group.items.isEmpty()) return@forEachIndexed
+                if (!group.title.isNullOrBlank()) {
+                    add(FlatUiItem.Header(groupIndex = groupIndex, title = group.title))
+                }
+                val size = group.items.size
+                group.items.forEachIndexed { itemIndex, item ->
+                    add(
+                        FlatUiItem.RowItem(
+                            groupIndex = groupIndex,
+                            itemIndex = itemIndex,
+                            data = item,
+                            groupSize = size
+                        )
+                    )
+                }
+            }
         }
     }
-    return result
 }

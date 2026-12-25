@@ -66,7 +66,10 @@ fun <T> VerticalSelectionMenu(
     // 采集父容器（锚点）在窗口中的精确边界
     Box(
         modifier = Modifier.onGloballyPositioned { coords ->
-            anchorBounds = coords.parentLayoutCoordinates?.boundsInWindow() ?: coords.boundsInWindow()
+            val bounds = coords.parentLayoutCoordinates?.boundsInWindow() ?: coords.boundsInWindow()
+            if (bounds != anchorBounds) {
+                anchorBounds = bounds
+            }
         }
     )
 

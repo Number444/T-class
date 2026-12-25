@@ -1,6 +1,5 @@
 package com.xingheyuzhuan.shiguangschedule.widget.compact
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -8,14 +7,11 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.widget.RemoteViewsCompat
-import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
-import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetCourseProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
 import com.xingheyuzhuan.shiguangschedule.widget.common.CourseItemRenderer
 import com.xingheyuzhuan.shiguangschedule.widget.common.SoftGlassWidgetStyleHelper
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -41,13 +37,7 @@ object CompactNativeRenderer {
         resetWidgetState(rv)
 
         // 2. 设置根布局点击跳转应用主界面（双树绑定）
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pendingIntent = SoftGlassWidgetStyleHelper.createLaunchAppPendingIntent(context)
         rv.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
         rv.setOnClickPendingIntent(R.id.widget_root_dark, pendingIntent)
 
@@ -60,11 +50,11 @@ object CompactNativeRenderer {
         val tomorrow = today.plusDays(1)
         val allCourses = snapshot.courses
         val currentWeek = if (snapshot.current_week <= 0) null else snapshot.current_week
+        val weekDaysArray = context.resources.getStringArray(R.array.week_days_names)
+        val dayOfWeekStr = weekDaysArray[today.dayOfWeek.value - 1]
 
         // 情况 A：假期/未开学处理 (支持开学倒计时显示)
         if (currentWeek == null) {
-            val weekDaysArray = context.resources.getStringArray(R.array.week_days_names)
-            val dayOfWeekStr = weekDaysArray[today.dayOfWeek.value - 1]
             rv.setTextViewText(R.id.tv_header_title, dayOfWeekStr)
             rv.setTextViewText(R.id.tv_header_title_dark, dayOfWeekStr)
 
@@ -89,11 +79,14 @@ object CompactNativeRenderer {
         val todayStr = today.toString()
         val tomorrowStr = tomorrow.toString()
 
-        val todayRemaining = allCourses.filter {
-            (it.date == todayStr || it.date.isBlank()) && !it.is_skipped && try { LocalTime.parse(it.end_time) > now } catch (_: Exception) { true }
+        val todayCourses = allCourses.filter { (it.date == todayStr || it.date.isBlank()) && !it.is_skipped }
+        val todayRemaining = todayCourses.filter {
+            SoftGlassWidgetStyleHelper.isCourseNotEnded(it.end_time, now)
         }.sortedBy { it.start_time }
 
-        val tomorrowCourses = allCourses.filter { it.date == tomorrowStr && !it.is_skipped }.sortedBy { it.start_time }
+        val tomorrowCourses = allCourses
+            .filter { it.date == tomorrowStr && !it.is_skipped }
+            .sortedBy { it.start_time }
 
         // 决定渲染路径与目标显示日期
         val displayDate: LocalDate
@@ -104,37 +97,34 @@ object CompactNativeRenderer {
                 // 状态 1：今日剩余
                 displayDate = today
                 isTomorrowMode = false
-                val weekDaysArray = context.resources.getStringArray(R.array.week_days_names)
-                val dayOfWeekStr = weekDaysArray[today.dayOfWeek.value - 1]
                 rv.setTextViewText(R.id.tv_header_title, dayOfWeekStr)
                 rv.setTextViewText(R.id.tv_header_title_dark, dayOfWeekStr)
                 renderCourseListView(context, rv, appWidgetId, todayRemaining, snapshot, isTomorrow = false)
             }
             tomorrowCourses.isNotEmpty() -> {
-                // 状态 2：明日预告
+                // 状态 2：明日预告（2x2 顶栏使用短标题防止右侧日期周次被挤压截断）
                 displayDate = tomorrow
                 isTomorrowMode = true
-                val previewTitle = context.getString(R.string.widget_tomorrow_course_preview)
-                rv.setTextViewText(R.id.tv_header_title, previewTitle)
-                rv.setTextViewText(R.id.tv_header_title_dark, previewTitle)
+                val tomorrowTitle = context.getString(R.string.widget_title_tomorrow)
+                rv.setTextViewText(R.id.tv_header_title, tomorrowTitle)
+                rv.setTextViewText(R.id.tv_header_title_dark, tomorrowTitle)
                 renderCourseListView(context, rv, appWidgetId, tomorrowCourses, snapshot, isTomorrow = true)
             }
             else -> {
                 // 状态 3：今明无课
                 displayDate = today
                 isTomorrowMode = false
-                val weekDaysArray = context.resources.getStringArray(R.array.week_days_names)
-                val dayOfWeekStr = weekDaysArray[today.dayOfWeek.value - 1]
                 rv.setTextViewText(R.id.tv_header_title, dayOfWeekStr)
                 rv.setTextViewText(R.id.tv_header_title_dark, dayOfWeekStr)
 
-                val hasCoursesToday = allCourses.any { it.date == todayStr || it.date.isBlank() }
+                val hasCoursesToday = todayCourses.isNotEmpty()
                 val tip = if (!hasCoursesToday) {
                     context.getString(R.string.text_no_courses_today)
                 } else {
                     context.getString(R.string.widget_today_courses_finished)
                 }
-                showStatus(rv, tip, "", isFullCover = false)
+                val subMsg = context.getString(R.string.widget_no_courses_tomorrow)
+                showStatus(rv, tip, subMsg, isFullCover = false)
             }
         }
 
@@ -157,25 +147,20 @@ object CompactNativeRenderer {
         hideDate: Boolean,
         snapshot: WidgetSnapshot
     ) {
-        // 1. 使用快照中的周起始日计算要显示的周数
-        val firstDayOfWeekInt = if (snapshot.first_day_of_week in 1..7) snapshot.first_day_of_week else 1
-        val firstDayOfWeek = DayOfWeek.of(firstDayOfWeekInt)
-
-        val displayWeek = if (isTomorrowMode && displayDate.dayOfWeek == firstDayOfWeek) {
-            currentWeek + 1
-        } else {
-            currentWeek
-        }
+        val displayWeek = SoftGlassWidgetStyleHelper.resolveDisplayWeek(
+            currentWeek = currentWeek,
+            displayDate = displayDate,
+            firstDayOfWeekInt = snapshot.first_day_of_week,
+            isTomorrowMode = isTomorrowMode
+        )
         val weekStr = context.getString(R.string.status_current_week_format, displayWeek)
 
-        // 2. 根据 hideDate 决定是否包含月日（格式：MM.dd）
         val headerInfoText = if (hideDate) {
             weekStr
         } else {
             "${displayDate.format(DATE_FORMATTER)} $weekStr"
         }
 
-        // 3. 更新 UI
         rv.setViewVisibility(R.id.tv_current_week, View.VISIBLE)
         rv.setTextViewText(R.id.tv_current_week, headerInfoText)
         rv.setViewVisibility(R.id.tv_current_week_dark, View.VISIBLE)
@@ -186,7 +171,6 @@ object CompactNativeRenderer {
      * 重置所有 View 的可见性（常规 + 暗色树）
      */
     private fun resetWidgetState(rv: RemoteViews) {
-        // 常规树重置
         rv.setViewVisibility(R.id.container_full_status, View.GONE)
         rv.setViewVisibility(R.id.inner_content_card, View.VISIBLE)
         rv.setViewVisibility(R.id.list_view_courses, View.GONE)
@@ -194,7 +178,6 @@ object CompactNativeRenderer {
         rv.setViewVisibility(R.id.tv_current_week, View.GONE)
         rv.setViewVisibility(R.id.tv_footer, View.GONE)
 
-        // 暗色树重置
         rv.setViewVisibility(R.id.container_full_status_dark, View.GONE)
         rv.setViewVisibility(R.id.inner_content_card_dark, View.VISIBLE)
         rv.setViewVisibility(R.id.list_view_courses_dark, View.GONE)
@@ -214,13 +197,11 @@ object CompactNativeRenderer {
         snapshot: WidgetSnapshot,
         isTomorrow: Boolean
     ) {
-        // 显隐同步设置
         rv.setViewVisibility(R.id.list_view_courses, View.VISIBLE)
         rv.setViewVisibility(R.id.container_status, View.GONE)
         rv.setViewVisibility(R.id.list_view_courses_dark, View.VISIBLE)
         rv.setViewVisibility(R.id.container_status_dark, View.GONE)
 
-        // 1. 更新底部汇总文本（柔光胶囊徽标）
         val footerRes = if (isTomorrow) R.string.widget_course_total_count else R.string.widget_course_remaining_count
         val footerStr = context.getString(footerRes, courses.size)
         rv.setTextViewText(R.id.tv_footer, footerStr)
@@ -228,43 +209,21 @@ object CompactNativeRenderer {
         rv.setTextViewText(R.id.tv_footer_dark, footerStr)
         rv.setViewVisibility(R.id.tv_footer_dark, View.VISIBLE)
 
-        // 2. 使用 RemoteCollectionItems 构建数据源
         val builder = RemoteViewsCompat.RemoteCollectionItems.Builder()
-
+        val seenIds = HashSet<Long>(courses.size)
         courses.forEach { course ->
-            // 构建单个柔光玻璃悬浮课程子视图
             val itemRv = CourseItemRenderer.createCompactGlassCourseItemView(context, snapshot, course)
-
-            // 设置子项点击响应（填充 Intent - 兼顾常规与暗色树）
             itemRv.setOnClickFillInIntent(R.id.item_root_card, Intent())
             itemRv.setOnClickFillInIntent(R.id.item_root_card_dark, Intent())
-
-            // 生成唯一 Stable ID
-            val itemId = if (course.id.isNotBlank()) {
-                course.id.hashCode().toLong() and 0x7FFFFFFFFL
-            } else {
-                "${course.name}_${course.start_time}".hashCode().toLong() and 0x7FFFFFFFFL
-            }
-            builder.addItem(itemId, itemRv)
+            builder.addItem(SoftGlassWidgetStyleHelper.buildUniqueCourseItemId(course, seenIds), itemRv)
         }
-
         builder.setHasStableIds(true)
         val collectionItems = builder.build()
 
-        // 3. 绑定 RemoteAdapter 到常规和暗色的 list_view
         RemoteViewsCompat.setRemoteAdapter(context, rv, appWidgetId, R.id.list_view_courses, collectionItems)
         RemoteViewsCompat.setRemoteAdapter(context, rv, appWidgetId, R.id.list_view_courses_dark, collectionItems)
 
-        // 4. 设置 PendingIntentTemplate 以处理卡片点击跳转
-        val clickIntentTemplate = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntentTemplate = PendingIntent.getActivity(
-            context,
-            appWidgetId,
-            clickIntentTemplate,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-        )
+        val pendingIntentTemplate = SoftGlassWidgetStyleHelper.createItemClickTemplatePendingIntent(context, appWidgetId)
         rv.setPendingIntentTemplate(R.id.list_view_courses, pendingIntentTemplate)
         rv.setPendingIntentTemplate(R.id.list_view_courses_dark, pendingIntentTemplate)
     }
@@ -274,13 +233,11 @@ object CompactNativeRenderer {
      */
     private fun showStatus(rv: RemoteViews, title: String, msg: String?, isFullCover: Boolean) {
         if (isFullCover) {
-            // 常规树
             rv.setViewVisibility(R.id.inner_content_card, View.GONE)
             rv.setViewVisibility(R.id.container_status, View.GONE)
             rv.setViewVisibility(R.id.container_full_status, View.VISIBLE)
             rv.setTextViewText(R.id.tv_full_status_title, title)
 
-            // 暗色树
             rv.setViewVisibility(R.id.inner_content_card_dark, View.GONE)
             rv.setViewVisibility(R.id.container_status_dark, View.GONE)
             rv.setViewVisibility(R.id.container_full_status_dark, View.VISIBLE)
@@ -296,14 +253,12 @@ object CompactNativeRenderer {
                 rv.setViewVisibility(R.id.tv_full_status_msg_dark, View.GONE)
             }
         } else {
-            // 常规树
             rv.setViewVisibility(R.id.inner_content_card, View.VISIBLE)
             rv.setViewVisibility(R.id.list_view_courses, View.GONE)
             rv.setViewVisibility(R.id.container_status, View.VISIBLE)
             rv.setViewVisibility(R.id.container_full_status, View.GONE)
             rv.setTextViewText(R.id.tv_status_title, title)
 
-            // 暗色树
             rv.setViewVisibility(R.id.inner_content_card_dark, View.VISIBLE)
             rv.setViewVisibility(R.id.list_view_courses_dark, View.GONE)
             rv.setViewVisibility(R.id.container_status_dark, View.VISIBLE)
@@ -329,20 +284,11 @@ object CompactNativeRenderer {
         val widgetStyle = snapshot.style?.widget_style
         val alphaPercent: Float = widgetStyle?.background_alpha ?: 1.0f
         val fontScale: Float = widgetStyle?.font_scale ?: 1.0f
-        val themeMode = widgetStyle?.theme_mode
         val seedColorLong = widgetStyle?.seed_color
+        val (isDarkForLightId, isDarkForDarkId) = SoftGlassWidgetStyleHelper.resolveDualTreeDarkFlags(
+            widgetStyle?.theme_mode
+        )
 
-        // 计算常规 ID 与 _dark ID 的深色标志
-        val isDarkForLightId = when (themeMode) {
-            WidgetThemeModeProto.WIDGET_THEME_DARK -> true
-            else -> false
-        }
-        val isDarkForDarkId = when (themeMode) {
-            WidgetThemeModeProto.WIDGET_THEME_LIGHT -> false
-            else -> true
-        }
-
-        // 1. 应用常规亮色布局样式
         applyGroupStyle(
             rv = rv,
             isDarkMode = isDarkForLightId,
@@ -362,7 +308,6 @@ object CompactNativeRenderer {
             fullStatusMsgId = R.id.tv_full_status_msg
         )
 
-        // 2. 应用暗色布局样式
         applyGroupStyle(
             rv = rv,
             isDarkMode = isDarkForDarkId,
@@ -409,7 +354,6 @@ object CompactNativeRenderer {
         val primaryTextColor = palette.primaryTextColor
         val secondaryTextColor = palette.secondaryTextColor
 
-        // 双层柔光玻璃背景（统一 25% 底透度 + 135° 高光倒角）
         SoftGlassWidgetStyleHelper.applySoftGlassBackground(
             rv = rv,
             bgViewId = cardBgId,
@@ -427,36 +371,26 @@ object CompactNativeRenderer {
             alphaPercent = alphaPercent
         )
 
-        // 头部剩余节数胶囊徽标背景随深浅色同步切换
         SoftGlassWidgetStyleHelper.applyBadgePillBackground(rv, footerId, isDarkMode)
 
-        // 动态设置文本颜色
         rv.setTextColor(headerTitleId, primaryTextColor)
         rv.setTextColor(currentWeekId, secondaryTextColor)
         rv.setTextColor(footerId, secondaryTextColor)
         rv.setTextColor(statusTitleId, primaryTextColor)
-        rv.setTextColor(statusMsgId, secondaryTextColor)
+        rv.setTextColor(statusMsgId, palette.hintTextColor)
         rv.setTextColor(fullStatusTitleId, primaryTextColor)
         rv.setTextColor(fullStatusMsgId, secondaryTextColor)
 
-        // 基础字体大小定义 (dp)
-        val baseHeaderTitleSize = 12f
-        val baseCurrentWeekSize = 10f
-        val baseFooterSize = 9f
-        val baseStatusTitleSize = 15f
-        val baseStatusMsgSize = 11f
-        val baseFullStatusTitleSize = 18f
-        val baseFullStatusMsgSize = 13f
-
-        // 容错处理：确保缩放系数有效
         val scale = if (fontScale > 0f) fontScale else 1.0f
+        val headerScale = scale.coerceIn(0.85f, 1.05f)
+        val statusScale = scale.coerceIn(0.85f, 1.3f)
 
-        rv.setTextViewTextSize(headerTitleId, TypedValue.COMPLEX_UNIT_DIP, baseHeaderTitleSize * scale)
-        rv.setTextViewTextSize(currentWeekId, TypedValue.COMPLEX_UNIT_DIP, baseCurrentWeekSize * scale)
-        rv.setTextViewTextSize(footerId, TypedValue.COMPLEX_UNIT_DIP, baseFooterSize * scale)
-        rv.setTextViewTextSize(statusTitleId, TypedValue.COMPLEX_UNIT_DIP, baseStatusTitleSize * scale)
-        rv.setTextViewTextSize(statusMsgId, TypedValue.COMPLEX_UNIT_DIP, baseStatusMsgSize * scale)
-        rv.setTextViewTextSize(fullStatusTitleId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusTitleSize * scale)
-        rv.setTextViewTextSize(fullStatusMsgId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusMsgSize * scale)
+        rv.setTextViewTextSize(headerTitleId, TypedValue.COMPLEX_UNIT_DIP, 12f * headerScale)
+        rv.setTextViewTextSize(currentWeekId, TypedValue.COMPLEX_UNIT_DIP, 10f * headerScale)
+        rv.setTextViewTextSize(footerId, TypedValue.COMPLEX_UNIT_DIP, 9f * headerScale)
+        rv.setTextViewTextSize(statusTitleId, TypedValue.COMPLEX_UNIT_DIP, 15f * statusScale)
+        rv.setTextViewTextSize(statusMsgId, TypedValue.COMPLEX_UNIT_DIP, 11f * statusScale)
+        rv.setTextViewTextSize(fullStatusTitleId, TypedValue.COMPLEX_UNIT_DIP, 18f * statusScale)
+        rv.setTextViewTextSize(fullStatusMsgId, TypedValue.COMPLEX_UNIT_DIP, 13f * statusScale)
     }
 }

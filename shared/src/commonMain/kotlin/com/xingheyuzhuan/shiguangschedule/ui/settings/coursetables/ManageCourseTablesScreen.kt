@@ -8,15 +8,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -134,9 +136,10 @@ fun ManageCourseTablesScreen(
                     Text(text = textNoTablesHint, style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
+                val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 16.dp),
+                    contentPadding = PaddingValues(top = 16.dp, bottom = navBottom + 88.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(uiState.courseTables, key = { it.id }) { tableInfo ->
@@ -167,7 +170,8 @@ fun ManageCourseTablesScreen(
 
         // --- Add Dialog ---
         if (showAddTableDialog) {
-            val addSuccessMsg = stringResource(Res.string.toast_add_table_success, newTableName)
+            val trimmedNewName = newTableName.trim()
+            val addSuccessMsg = stringResource(Res.string.toast_add_table_success, trimmedNewName)
             MiuixGlassDialog(
                 onDismissRequest = {
                     showAddTableDialog = false
@@ -176,8 +180,8 @@ fun ManageCourseTablesScreen(
                 title = dialogTitleAddTable,
                 confirmText = actionAdd,
                 onConfirm = {
-                    if (newTableName.isNotBlank()) {
-                        viewModel.createNewCourseTable(newTableName)
+                    if (trimmedNewName.isNotEmpty()) {
+                        viewModel.createNewCourseTable(trimmedNewName)
                         ToastManager.show(addSuccessMsg)
                         showAddTableDialog = false
                         newTableName = ""
@@ -212,9 +216,10 @@ fun ManageCourseTablesScreen(
                 title = dialogTitleEditTable,
                 confirmText = a11ySave,
                 onConfirm = {
-                    if (editedTableName.isNotBlank()) {
+                    val trimmedEditedName = editedTableName.trim()
+                    if (trimmedEditedName.isNotEmpty()) {
                         editingTableInfo?.let { tableToEdit ->
-                            viewModel.updateCourseTable(tableToEdit.copy(name = editedTableName))
+                            viewModel.updateCourseTable(tableToEdit.copy(name = trimmedEditedName))
                             ToastManager.show(toastEditSuccess)
                             showEditTableDialog = false
                             editingTableInfo = null

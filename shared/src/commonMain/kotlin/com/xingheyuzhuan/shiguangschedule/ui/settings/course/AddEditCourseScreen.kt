@@ -1,27 +1,33 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.course
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +35,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -40,22 +50,27 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import shiguangschedule.shared.generated.resources.Res
-import shiguangschedule.shared.generated.resources.a11y_back
 import shiguangschedule.shared.generated.resources.a11y_delete
 import shiguangschedule.shared.generated.resources.a11y_save
 import shiguangschedule.shared.generated.resources.action_add
+import shiguangschedule.shared.generated.resources.action_cancel
 import shiguangschedule.shared.generated.resources.add_24px
-import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.check_24px
 import shiguangschedule.shared.generated.resources.common_action_continue_editing
 import shiguangschedule.shared.generated.resources.common_action_exit_without_save
 import shiguangschedule.shared.generated.resources.common_dialog_msg_unsaved_changes
 import shiguangschedule.shared.generated.resources.common_dialog_title_abandon_changes
+import shiguangschedule.shared.generated.resources.confirm_delete
+import shiguangschedule.shared.generated.resources.credit_error_invalid
 import shiguangschedule.shared.generated.resources.delete_24px
 import shiguangschedule.shared.generated.resources.label_course_name
+import shiguangschedule.shared.generated.resources.label_course_weeks
+import shiguangschedule.shared.generated.resources.label_none
 import shiguangschedule.shared.generated.resources.title_add_course
 import shiguangschedule.shared.generated.resources.title_edit_course
+import shiguangschedule.shared.generated.resources.toast_custom_time_empty
 import shiguangschedule.shared.generated.resources.toast_delete_success
+import shiguangschedule.shared.generated.resources.toast_end_time_must_be_later
 import shiguangschedule.shared.generated.resources.toast_name_empty
 import shiguangschedule.shared.generated.resources.toast_save_success
 import shiguangschedule.shared.generated.resources.toast_time_invalid
@@ -81,14 +96,19 @@ fun AddEditCourseScreen(
     var showTimePickerSelector by remember { mutableStateOf(false) }
     var showDayPickerDialog by remember { mutableStateOf(false) }
 
-    // 拦截退出弹窗状态
+    // 拦截退出与删除确认弹窗状态
     var showExitConfirmDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     // 提示文本资源
     val saveSuccessText = stringResource(Res.string.toast_save_success)
     val deleteSuccessText = stringResource(Res.string.toast_delete_success)
     val nameEmptyText = stringResource(Res.string.toast_name_empty)
     val toastTimeInvalid = stringResource(Res.string.toast_time_invalid)
+    val toastCustomTimeEmpty = stringResource(Res.string.toast_custom_time_empty)
+    val toastEndTimeMustBeLater = stringResource(Res.string.toast_end_time_must_be_later)
+    val creditInvalidText = stringResource(Res.string.credit_error_invalid)
+    val weeksEmptyText = "${stringResource(Res.string.label_course_weeks)}: ${stringResource(Res.string.label_none)}"
 
     // 统一的退出拦截逻辑
     val handleBackPress = {
@@ -135,32 +155,42 @@ fun AddEditCourseScreen(
         actions = {
             if (uiState.isEditing) {
                 MiuixGlassTopActionButton(
-                    onClick = viewModel::onDelete,
+                    onClick = { showDeleteConfirmDialog = true },
                     modifier = Modifier.padding(end = 8.dp),
                 ) {
                     Icon(
                         vectorResource(Res.drawable.delete_24px),
                         contentDescription = stringResource(Res.string.a11y_delete),
-                        tint = MiuixTheme.colorScheme.onBackground,
+                        tint = Color(0xFFE53935),
                     )
                 }
             }
             MiuixGlassTopActionButton(
                 onClick = {
-                    if (uiState.name.isBlank()) {
-                        ToastManager.show(nameEmptyText)
+                    val firstError = when {
+                        uiState.name.isBlank() -> nameEmptyText
+                        uiState.schemes.any { s ->
+                            s.credit.isNotEmpty() && (s.credit.endsWith(".") || s.credit.toFloatOrNull() == null)
+                        } -> creditInvalidText
+                        uiState.schemes.any { it.weeks.isEmpty() } -> weeksEmptyText
+                        uiState.schemes.any { s ->
+                            s.isCustomTime && (s.customStartTime.isBlank() || s.customEndTime.isBlank())
+                        } -> toastCustomTimeEmpty
+                        uiState.schemes.any { s ->
+                            s.isCustomTime && s.customStartTime >= s.customEndTime
+                        } -> toastEndTimeMustBeLater
+                        uiState.schemes.any { s ->
+                            !s.isCustomTime && s.startSection > s.endSection
+                        } -> toastTimeInvalid
+                        else -> null
+                    }
+                    if (firstError == null) {
+                        viewModel.onSave()
                     } else {
-                        val allValid = uiState.schemes.all { s ->
-                            if (s.isCustomTime) {
-                                s.customStartTime.isNotBlank() && s.customEndTime.isNotBlank() && s.customStartTime < s.customEndTime
-                            } else {
-                                s.startSection <= s.endSection
-                            }
-                        }
-                        if (allValid) viewModel.onSave()
-                        else ToastManager.show(toastTimeInvalid)
+                        ToastManager.show(firstError)
                     }
                 },
+                enabled = uiState.isDataLoaded,
                 modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
@@ -171,28 +201,41 @@ fun AddEditCourseScreen(
             }
         }
     ) { innerPadding ->
+        if (!uiState.isDataLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = MiuixTheme.colorScheme.primary)
+            }
+            return@MiuixSubPageScaffold
+        }
+
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            contentPadding = PaddingValues(bottom = navBottom + 24.dp)
         ) {
             // 课程名称输入
             item {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 MiuixTextField(
                     value = uiState.name,
                     onValueChange = viewModel::onNameChange,
                     label = stringResource(Res.string.label_course_name),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    cornerRadius = 12.dp
+                    cornerRadius = 14.dp
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine, thickness = 0.5.dp)
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
             // 方案卡片列表
@@ -208,7 +251,7 @@ fun AddEditCourseScreen(
                         viewModel.updateScheme(scheme.id) { it.copy(position = newPos) }
                     },
                     onCreditChange = { newCredit ->
-                        viewModel.updateScheme(scheme.id) { it.copy(credit = newCredit) }
+                        viewModel.onSchemeCreditChange(scheme.id, newCredit)
                     },
                     onRemarkChange = { newRemark ->
                         viewModel.onSchemeRemarkChange(scheme.id, newRemark)
@@ -239,23 +282,38 @@ fun AddEditCourseScreen(
 
             // 添加方案按钮
             item {
-                Button(
-                    onClick = viewModel::addScheme,
+                val addShape = RoundedCornerShape(16.dp)
+                MiuixCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                        .padding(vertical = 12.dp)
+                        .clip(addShape)
+                        .clickable(onClick = viewModel::addScheme),
+                    cornerRadius = 16.dp,
+                    colors = MiuixCardDefaults.defaultColors(
+                        color = MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    ),
                 ) {
-                    Icon(vectorResource(Res.drawable.add_24px), contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(Res.string.action_add),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            vectorResource(Res.drawable.add_24px),
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(Res.string.action_add),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
@@ -267,8 +325,12 @@ fun AddEditCourseScreen(
     if (activeScheme != null) {
         // 周次选择器
         if (showWeekSelectorDialog) {
+            val effectiveTotalWeeks = maxOf(
+                uiState.semesterTotalWeeks,
+                activeScheme.weeks.maxOrNull() ?: 0,
+            )
             WeekSelectorBottomSheet(
-                totalWeeks = uiState.semesterTotalWeeks,
+                totalWeeks = effectiveTotalWeeks,
                 selectedWeeks = activeScheme.weeks,
                 onDismissRequest = { showWeekSelectorDialog = false },
                 onConfirm = { weeks: Set<Int> ->
@@ -333,6 +395,22 @@ fun AddEditCourseScreen(
                 }
             )
         }
+    }
+
+    // 删除确认弹窗
+    if (showDeleteConfirmDialog) {
+        MiuixGlassDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            title = stringResource(Res.string.confirm_delete),
+            summary = uiState.name.ifBlank { stringResource(Res.string.title_edit_course) },
+            confirmText = stringResource(Res.string.a11y_delete),
+            confirmDestructive = true,
+            onConfirm = {
+                showDeleteConfirmDialog = false
+                viewModel.onDelete()
+            },
+            dismissText = stringResource(Res.string.action_cancel),
+        )
     }
 
     // 退出确认弹窗

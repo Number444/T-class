@@ -133,6 +133,12 @@ private object ColorInternalUtils {
     }
 }
 
+private val HueGradientBrush = Brush.horizontalGradient(
+    listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+)
+private val HexBadgeShape = RoundedCornerShape(12.dp)
+private val SliderTrackShape = RoundedCornerShape(14.dp)
+
 @Composable
 fun AdvancedColorPicker(
     initialColor: Color,
@@ -219,19 +225,28 @@ fun AdvancedColorPicker(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (config.showHue) {
                     ColorLabel(stringResource(Res.string.color_picker_label_hue), "${h.toInt()}°")
-                    InternalGradientSlider(h, { updateHsv(it, s, v, a) }, 0f..359f, Brush.horizontalGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                    InternalGradientSlider(h, { updateHsv(it, s, v, a) }, 0f..359f, HueGradientBrush)
                 }
                 if (config.showSaturation) {
                     ColorLabel(stringResource(Res.string.color_picker_label_saturation), "${(s * 100).toInt()}%")
-                    InternalGradientSlider(s, { updateHsv(h, it, v, a) }, 0f..1f, Brush.horizontalGradient(listOf(ColorInternalUtils.hsvToColor(h, 0f, v), ColorInternalUtils.hsvToColor(h, 1f, v))))
+                    val satBrush = remember(h, v) {
+                        Brush.horizontalGradient(listOf(ColorInternalUtils.hsvToColor(h, 0f, v), ColorInternalUtils.hsvToColor(h, 1f, v)))
+                    }
+                    InternalGradientSlider(s, { updateHsv(h, it, v, a) }, 0f..1f, satBrush)
                 }
                 if (config.showValue) {
                     ColorLabel(stringResource(Res.string.color_picker_label_value), "${(v * 100).toInt()}%")
-                    InternalGradientSlider(v, { updateHsv(h, s, it, a) }, 0f..1f, Brush.horizontalGradient(listOf(Color.Black, ColorInternalUtils.hsvToColor(h, s, 1f))))
+                    val valBrush = remember(h, s) {
+                        Brush.horizontalGradient(listOf(Color.Black, ColorInternalUtils.hsvToColor(h, s, 1f)))
+                    }
+                    InternalGradientSlider(v, { updateHsv(h, s, it, a) }, 0f..1f, valBrush)
                 }
                 if (config.showAlpha) {
                     ColorLabel(stringResource(Res.string.color_picker_label_alpha), "${(a * 100).toInt()}%")
-                    InternalGradientSlider(a, { updateHsv(h, s, v, it) }, 0f..1f, Brush.horizontalGradient(listOf(Color.Transparent, ColorInternalUtils.hsvToColor(h, s, v, 1f))))
+                    val alphaBrush = remember(h, s, v) {
+                        Brush.horizontalGradient(listOf(Color.Transparent, ColorInternalUtils.hsvToColor(h, s, v, 1f)))
+                    }
+                    InternalGradientSlider(a, { updateHsv(h, s, v, it) }, 0f..1f, alphaBrush)
                 }
             }
         } else {
@@ -246,7 +261,7 @@ fun AdvancedColorPicker(
         if (config.showHex) {
             Spacer(modifier = Modifier.height(24.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = HexBadgeShape) {
                     Text(text = ColorInternalUtils.colorToHex(currentColor), modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
             }
@@ -278,7 +293,7 @@ private fun InternalGradientSlider(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = 4.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(SliderTrackShape)
                 .background(gradient)
                 .pointerInput(range, widthPx) {
                     awaitEachGesture {

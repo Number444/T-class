@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -145,7 +146,10 @@ fun CourseTablePickerDialog(
                     contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(courseTables) { courseTable ->
+                    items(
+                        items = courseTables,
+                        key = { it.id }
+                    ) { courseTable ->
                         val isCurrentActive = courseTable.id == appSettings?.currentCourseTableId
                         val isSelectedForDialog = courseTable.id == selectedTable?.id
 
@@ -188,7 +192,11 @@ fun CourseTablePickerDialog(
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.weight(1f),
                 ) {
-                    MiuixText(stringResource(Res.string.action_cancel))
+                    MiuixText(
+                        text = stringResource(Res.string.action_cancel),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 GlassDialogButton(
@@ -200,7 +208,11 @@ fun CourseTablePickerDialog(
                     role = GlassDialogButtonRole.Primary,
                     modifier = Modifier.weight(1f),
                 ) {
-                    MiuixText(stringResource(Res.string.action_confirm))
+                    MiuixText(
+                        text = stringResource(Res.string.action_confirm),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -244,6 +256,8 @@ fun CourseTablePickerDialog(
     }
 }
 
+private val PickerCardShape = RoundedCornerShape(14.dp)
+
 @Composable
 fun CourseTablePickerCard(
     courseTable: CourseTable,
@@ -256,13 +270,12 @@ fun CourseTablePickerCard(
         isCurrentActive -> MiuixTheme.colorScheme.surfaceContainerHigh
         else -> MiuixTheme.colorScheme.surfaceContainer
     }
-    val shape = RoundedCornerShape(14.dp)
 
     MiuixCard(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (isSelected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
+                if (isSelected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, PickerCardShape)
                 else Modifier
             )
             .clickable { onCardClick(courseTable) },
@@ -276,11 +289,17 @@ fun CourseTablePickerCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = if (isCurrentActive) 8.dp else 0.dp)
+            ) {
                 Text(
                     text = courseTable.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(

@@ -16,22 +16,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
@@ -95,7 +96,7 @@ import shiguangschedule.shared.generated.resources.action_reset
 import shiguangschedule.shared.generated.resources.action_reset_style
 import shiguangschedule.shared.generated.resources.border_type_dashed
 import shiguangschedule.shared.generated.resources.border_type_solid
-import shiguangschedule.shared.generated.resources.check_24px
+import shiguangschedule.shared.generated.resources.chevron_right_24px
 import shiguangschedule.shared.generated.resources.desc_wallpaper_set
 import shiguangschedule.shared.generated.resources.desc_wallpaper_unset
 import shiguangschedule.shared.generated.resources.dialog_reset_message
@@ -216,6 +217,12 @@ fun SettingsListContent(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MiuixTheme.colorScheme.onSurface,
                     )
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.chevron_right_24px),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
@@ -303,13 +310,20 @@ fun SettingsListContent(
             }
         }
 
+        val lightColors = remember(currentStyle.courseColorMaps) {
+            currentStyle.courseColorMaps.map { it.light }
+        }
+        val darkColors = remember(currentStyle.courseColorMaps) {
+            currentStyle.courseColorMaps.map { it.dark }
+        }
+
         Os4StyleSection(title = stringResource(Res.string.style_category_color_scheme)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ColorSchemeSection(
                     title = stringResource(Res.string.title_light_color_pool),
                     bgColor = lightColorScheme().surfaceContainerLow,
                     isDarkSection = false,
-                    colors = currentStyle.courseColorMaps.map { it.light },
+                    colors = lightColors,
                     onEditColor = { onPick(false, it) }
                 )
 
@@ -317,11 +331,13 @@ fun SettingsListContent(
                     title = stringResource(Res.string.title_dark_color_pool),
                     bgColor = darkColorScheme().surfaceContainerLow,
                     isDarkSection = true,
-                    colors = currentStyle.courseColorMaps.map { it.dark },
+                    colors = darkColors,
                     onEditColor = { onPick(true, it) }
                 )
             }
         }
+
+        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
@@ -403,14 +419,28 @@ fun ColorSchemeSection(
 ) {
     val contentColor = if (isDarkSection) Color.White else Color.Black
 
-    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bgColor).padding(16.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor)
+            .border(1.dp, contentColor.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .padding(16.dp)
+    ) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = contentColor)
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             colors.forEachIndexed { index, color ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(color).clickable { onEditColor(index) })
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                            .border(1.dp, contentColor.copy(alpha = 0.14f), CircleShape)
+                            .clickable { onEditColor(index) }
+                    )
                     Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = contentColor.copy(0.6f), modifier = Modifier.padding(top = 4.dp))
                 }
             }
@@ -586,18 +616,22 @@ fun WallpaperItem(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(Res.string.label_wallpaper), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = stringResource(Res.string.label_wallpaper),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
             Text(
                 text = if (hasWallpaper) stringResource(Res.string.desc_wallpaper_set)
                 else stringResource(Res.string.desc_wallpaper_unset),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (hasWallpaper) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (hasWallpaper) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         }
         Icon(
             imageVector = vectorResource(Res.drawable.image_24px),
             contentDescription = null,
-            tint = if (hasWallpaper) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            tint = if (hasWallpaper) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.6f)
         )
     }
 }
@@ -620,7 +654,11 @@ fun ColorPickerItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
 
         if (currentColor != null) {
             Box(
@@ -628,13 +666,13 @@ fun ColorPickerItem(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(currentColor)
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), CircleShape)
+                    .border(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.6f), CircleShape)
             )
         } else {
             Text(
                 text = stringResource(Res.string.status_not_set),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         }
     }
@@ -648,19 +686,28 @@ fun ColorPickerItem(
                     onReset()
                     showSheet = false
                 }) {
-                    Icon(vectorResource(Res.drawable.refresh_24px), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        vectorResource(Res.drawable.refresh_24px),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(Res.string.action_reset))
+                    Text(
+                        text = stringResource(Res.string.action_reset),
+                        color = MiuixTheme.colorScheme.primary,
+                    )
                 }
             },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 28.dp, top = 8.dp),
+                    .navigationBarsPadding()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 16.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val pickerInitialColor = currentColor ?: MaterialTheme.colorScheme.primary
+                val pickerInitialColor = currentColor ?: MiuixTheme.colorScheme.primary
 
                 AdvancedColorPicker(
                     initialColor = pickerInitialColor,

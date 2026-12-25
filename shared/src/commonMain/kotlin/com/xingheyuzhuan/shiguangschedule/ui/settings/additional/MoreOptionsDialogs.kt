@@ -1,22 +1,27 @@
 package com.xingheyuzhuan.shiguangschedule.ui.settings.additional
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.model.StartScreen
 import com.xingheyuzhuan.shiguangschedule.tool.UpdatePlatform
@@ -61,20 +68,15 @@ fun StartScreenSelectionDialog(
         title = stringResource(Res.string.dialog_select_start_screen),
         dismissText = stringResource(Res.string.action_cancel),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             StartScreen.entries.forEach { screen ->
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onConfirm(screen) },
-                    headlineContent = { Text(stringResource(screen.labelRes)) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = {
-                        RadioButton(
-                            selected = screen == currentSelected,
-                            onClick = { onConfirm(screen) }
-                        )
-                    }
+                DialogRadioOptionRow(
+                    label = stringResource(screen.labelRes),
+                    selected = screen == currentSelected,
+                    onClick = { onConfirm(screen) },
                 )
             }
         }
@@ -102,20 +104,15 @@ fun ChannelSelectionDialog(
         onConfirm = { onConfirm(selectedPlatform) },
         dismissText = stringResource(Res.string.action_cancel),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             UpdatePlatform.entries.forEach { platform ->
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { selectedPlatform = platform },
-                    headlineContent = { Text(text = platform.title) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = {
-                        RadioButton(
-                            selected = platform == selectedPlatform,
-                            onClick = { selectedPlatform = platform }
-                        )
-                    }
+                DialogRadioOptionRow(
+                    label = platform.title,
+                    selected = platform == selectedPlatform,
+                    onClick = { selectedPlatform = platform },
                 )
             }
         }
@@ -140,9 +137,16 @@ fun UpdateResultDialog(
             title = stringResource(Res.string.dialog_checking_update),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                    color = MiuixTheme.colorScheme.primary,
+                )
                 Spacer(Modifier.width(16.dp))
-                Text(stringResource(Res.string.tip_please_wait))
+                Text(
+                    text = stringResource(Res.string.tip_please_wait),
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
             }
         }
         return
@@ -180,8 +184,47 @@ fun UpdateResultDialog(
         ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                color = MiuixTheme.colorScheme.onSurface,
             )
         }
+    }
+}
+
+@Composable
+private fun DialogRadioOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
+                else Color.Transparent
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .border(
+                    width = if (selected) 6.dp else 1.5.dp,
+                    color = if (selected) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+                    shape = CircleShape,
+                )
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+        )
     }
 }

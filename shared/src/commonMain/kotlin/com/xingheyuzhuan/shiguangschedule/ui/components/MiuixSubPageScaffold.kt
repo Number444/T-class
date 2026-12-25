@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -107,6 +108,8 @@ fun MiuixSubPageScaffold(
     }
 }
 
+private val TopActionGlassShape = GlassShape(20.dp)
+
 /**
  * 统一的 HyperOS 4 顶栏常驻圆形柔光玻璃操作按钮（不随顶栏滚动隐藏），
  * 自动读取当前页面的 [LocalPageBackdrop]。
@@ -126,7 +129,7 @@ fun MiuixGlassTopActionButton(
                 .alpha(if (enabled) 1f else 0.38f)
                 .glassPanel(
                     backdrop = backdrop,
-                    shape = GlassShape(20.dp),
+                    shape = TopActionGlassShape,
                     material = GlassTopAppBarDefaults.buttonMaterial(),
                     stroke = GlassTopAppBarDefaults.buttonStroke(),
                     shadow = GlassShadows.Regular,
@@ -136,7 +139,9 @@ fun MiuixGlassTopActionButton(
                 .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            content()
+            CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onBackground) {
+                content()
+            }
         }
     } else {
         IconButton(

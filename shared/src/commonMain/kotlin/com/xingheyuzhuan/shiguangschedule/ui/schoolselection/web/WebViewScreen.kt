@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -218,6 +219,7 @@ fun WebViewScreen(
                         Text(
                             text = pageTitle,
                             style = MaterialTheme.typography.titleLarge,
+                            color = MiuixTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -230,7 +232,11 @@ fun WebViewScreen(
                                 onClick = { onSearch(inputUrl) },
                                 enabled = inputUrl.trim().isNotBlank() && inputUrl.trim() != "https://"
                             ) {
-                                Icon(vectorResource(Res.drawable.arrow_forward_24px), contentDescription = stringResource(Res.string.a11y_load))
+                                Icon(
+                                    vectorResource(Res.drawable.arrow_forward_24px),
+                                    contentDescription = stringResource(Res.string.a11y_load),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
                             }
                         } else if (showAddressBarToggleButton) {
                             IconButton(onClick = {
@@ -239,12 +245,20 @@ fun WebViewScreen(
                                 inputUrl = if (rawUrl.isBlank() || rawUrl == "about:blank") "" else rawUrl
                                 keyboardController?.show()
                             }) {
-                                Icon(vectorResource(Res.drawable.link_24px), contentDescription = stringResource(Res.string.a11y_enter_url))
+                                Icon(
+                                    vectorResource(Res.drawable.link_24px),
+                                    contentDescription = stringResource(Res.string.a11y_enter_url),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
                             }
                         }
 
                         IconButton(onClick = { expanded = true }) {
-                            Icon(vectorResource(Res.drawable.more_vert_24px), contentDescription = stringResource(Res.string.a11y_more_options))
+                            Icon(
+                                vectorResource(Res.drawable.more_vert_24px),
+                                contentDescription = stringResource(Res.string.a11y_more_options),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
                         }
 
                         DropdownMenu(
@@ -308,8 +322,9 @@ fun WebViewScreen(
             BottomAppBar(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .imePadding(),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = MiuixTheme.colorScheme.surfaceContainer,
                 content = {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -319,7 +334,7 @@ fun WebViewScreen(
                             text = stringResource(Res.string.text_import_guide),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
 
                         Spacer(Modifier.width(12.dp))
@@ -372,7 +387,7 @@ fun WebViewScreen(
                 LinearProgressIndicator(
                     progress = { loadingProgress },
                     modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     trackColor = Color.Transparent
                 )
             }

@@ -14,11 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -57,15 +57,20 @@ fun ScheduleGrid(
         val density = LocalDensity.current
 
         LaunchedEffect(viewState.mergedCourses) {
+            val wasExpanded = state.expandedItem != null
             state.resetAllStates()
-            currentActions.onHoldStateChanged(false)
+            if (wasExpanded) {
+                currentActions.onHoldStateChanged(false)
+            }
         }
 
         val pageTextColor = style.pageTextColor ?: MaterialTheme.colorScheme.onSurface
         val pageSubTextColor = pageTextColor.copy(alpha = 0.7f)
-        val weekDays = stringArrayResource(Res.array.week_days_short_names).toList()
-        val reorderedWeekDays = rearrangeDays(weekDays, viewState.firstDayOfWeek)
-        val displayDays = if (viewState.showWeekends) reorderedWeekDays else reorderedWeekDays.take(5)
+        val weekDaysArray = stringArrayResource(Res.array.week_days_short_names)
+        val displayDays = remember(weekDaysArray, viewState.firstDayOfWeek, viewState.showWeekends) {
+            val reorderedWeekDays = rearrangeDays(weekDaysArray.toList(), viewState.firstDayOfWeek)
+            if (viewState.showWeekends) reorderedWeekDays else reorderedWeekDays.take(5)
+        }
 
         val displayDaysCount = displayDays.size
         val is24HourMode = style.scheduleMode == ScheduleModeProto.TIME_24H_MODE
@@ -80,49 +85,57 @@ fun ScheduleGrid(
         }
         val sectionHeightPx = with(density) { style.sectionHeight.toPx() }
 
-        var activeDragHour by remember { mutableStateOf<Int?>(null) }
-        var activeDragMinuteStr by remember { mutableStateOf<String?>(null) }
+        val activeDragTimeState = remember(is24HourMode, maxGridSections, sectionHeightPx, state) {
+            derivedStateOf {
+                val expanded = state.expandedItem
+                if (!is24HourMode || expanded == null || maxGridSections <= 0 || sectionHeightPx <= 0f) {
+                    null
+                } else {
+                    val currentTargetSection = when {
+                        state.isTopHandleDragging -> {
+                            val minGap = 0.25f
+                            val deltaSection = state.topHandleDragOffsetY / sectionHeightPx
+                            var proposedStart = expanded.startSection + deltaSection
+                            proposedStart = (proposedStart / 0.25f).roundToInt() * 0.25f
+                            proposedStart.coerceIn(0f, (expanded.endSection - minGap).coerceAtLeast(0f))
+                        }
+                        state.isBottomHandleDragging -> {
+                            val minGap = 0.25f
+                            val deltaSection = state.bottomHandleDragOffsetY / sectionHeightPx
+                            var proposedEnd = expanded.endSection + deltaSection
+                            proposedEnd = (proposedEnd / 0.25f).roundToInt() * 0.25f
+                            proposedEnd.coerceIn(
+                                (expanded.startSection + minGap).coerceAtMost(maxGridSections.toFloat()),
+                                maxGridSections.toFloat()
+                            )
+                        }
+                        state.activeMoveIntent != null -> {
+                            val moveIntent = state.activeMoveIntent!!
+                            val duration = moveIntent.duration
+                            var targetStart = moveIntent.initialStartSection + (state.bodyDragOffsetY / sectionHeightPx)
+                            targetStart = (targetStart / 0.25f).roundToInt() * 0.25f
+                            targetStart.coerceIn(0f, (maxGridSections - duration).coerceAtLeast(0f))
+                        }
+                        else -> null
+                    }
 
-        if (is24HourMode && state.expandedItem != null) {
-            val currentTargetSection = when {
-                state.isTopHandleDragging -> {
-                    val minGap = 0.25f
-                    val deltaSection = state.topHandleDragOffsetY / sectionHeightPx
-                    var proposedStart = state.expandedItem!!.startSection + deltaSection
-                    proposedStart = (proposedStart / 0.25f).roundToInt() * 0.25f
-                    proposedStart.coerceIn(0f, state.expandedItem!!.endSection - minGap)
+                    if (currentTargetSection != null) {
+                        if (currentTargetSection >= maxGridSections.toFloat()) {
+                            (maxGridSections - 1) to "59"
+                        } else {
+                            val hour = kotlin.math.floor(currentTargetSection).toInt().coerceIn(0, maxGridSections - 1)
+                            val minuteFraction = currentTargetSection - kotlin.math.floor(currentTargetSection)
+                            val minute = (minuteFraction * 60).roundToInt() % 60
+                            hour to minute.toString().padStart(2, '0')
+                        }
+                    } else {
+                        null
+                    }
                 }
-                state.isBottomHandleDragging -> {
-                    val minGap = 0.25f
-                    val deltaSection = state.bottomHandleDragOffsetY / sectionHeightPx
-                    var proposedEnd = state.expandedItem!!.endSection + deltaSection
-                    proposedEnd = (proposedEnd / 0.25f).roundToInt() * 0.25f
-                    proposedEnd.coerceIn(state.expandedItem!!.startSection + minGap, maxGridSections.toFloat())
-                }
-                state.activeMoveIntent != null -> {
-                    val duration = state.activeMoveIntent!!.duration
-                    var targetStart = state.activeMoveIntent!!.initialStartSection + (state.bodyDragOffsetY / sectionHeightPx)
-                    targetStart = (targetStart / 0.25f).roundToInt() * 0.25f
-                    targetStart.coerceIn(0f, maxGridSections - duration)
-                }
-                else -> null
             }
-
-            if (currentTargetSection != null) {
-                val hour = kotlin.math.floor(currentTargetSection).toInt().coerceIn(0, maxGridSections - 1)
-                val minuteFraction = currentTargetSection - kotlin.math.floor(currentTargetSection)
-                val minute = (minuteFraction * 60).roundToInt() % 60
-
-                activeDragHour = hour
-                activeDragMinuteStr = minute.toString().padStart(2, '0')
-            } else {
-                activeDragHour = null
-                activeDragMinuteStr = null
-            }
-        } else {
-            activeDragHour = null
-            activeDragMinuteStr = null
         }
+        val dragTimeProvider = remember(activeDragTimeState) { { activeDragTimeState.value } }
+        val onTimeSlotClickedCallback = remember(currentActions) { { currentActions.onTimeSlotClicked() } }
 
         // 自动边缘滚动监测线程
         LaunchedEffect(state.isEditingActive) {
@@ -199,19 +212,25 @@ fun ScheduleGrid(
                     .verticalScroll(state = state.gridScrollState, enabled = state.expandedItem == null)
             ) {
                 TimeColumn(
-                    style = style, timeSlots = viewState.timeSlots, maxGridSections = maxGridSections,
-                    is24HourMode = is24HourMode, onTimeSlotClicked = { currentActions.onTimeSlotClicked() },
-                    modifier = Modifier.height(totalGridHeight), lineColor = gridLineColor,
-                    currentSectionIndex = viewState.currentSectionIndex, textColor = pageTextColor,
-                    subTextColor = pageSubTextColor, strokeWidthPx = strokeWidthPx,
-                    activeDragHour = activeDragHour,
-                    activeDragMinuteStr = activeDragMinuteStr,
+                    style = style,
+                    timeSlots = viewState.timeSlots,
+                    maxGridSections = maxGridSections,
+                    is24HourMode = is24HourMode,
+                    onTimeSlotClicked = onTimeSlotClickedCallback,
+                    modifier = Modifier.height(totalGridHeight),
+                    lineColor = gridLineColor,
+                    currentSectionIndex = viewState.currentSectionIndex,
+                    textColor = pageTextColor,
+                    subTextColor = pageSubTextColor,
+                    strokeWidthPx = strokeWidthPx,
                     backdrop = backdrop,
+                    dragTimeProvider = dragTimeProvider,
                 )
 
                 Layout(
                     content = {
                         singleSchedulables.forEach { item ->
+                            key(item.courseWrapper.course.id) {
                             val isExpanded = state.expandedItem != null && state.expandedItem?.parentBlock === item.parentBlock
 
                             Box(
@@ -377,6 +396,7 @@ fun ScheduleGrid(
                                     )
                                 }
                             }
+                            }
                         }
                     },
                     modifier = Modifier
@@ -399,6 +419,9 @@ fun ScheduleGrid(
                                 if (state.expandedItem != null) {
                                     state.expandedItem = null
                                     currentActions.onHoldStateChanged(false)
+                                    return@detectTapGestures
+                                }
+                                if (displayDaysCount <= 0 || maxGridSections <= 0 || sectionHeightPx <= 0f || size.width <= 0) {
                                     return@detectTapGestures
                                 }
                                 val dayIdx = (offset.x / (size.width / displayDaysCount)).toInt().coerceIn(0, displayDaysCount - 1)

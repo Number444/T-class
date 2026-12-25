@@ -8,14 +8,11 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.widget.RemoteViewsCompat
-import com.xingheyuzhuan.shiguangschedule.MainActivity
 import com.xingheyuzhuan.shiguangschedule.R
-import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetCourseProto
 import com.xingheyuzhuan.shiguangschedule.widget.WidgetSnapshot
 import com.xingheyuzhuan.shiguangschedule.widget.common.CourseItemRenderer
 import com.xingheyuzhuan.shiguangschedule.widget.common.SoftGlassWidgetStyleHelper
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -41,13 +38,7 @@ object DoubleDaysNativeRenderer {
         resetWidgetState(rv)
 
         // 2. 根布局点击跳转应用主界面（双树绑定）
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pendingIntent = SoftGlassWidgetStyleHelper.createLaunchAppPendingIntent(context)
         rv.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
         rv.setOnClickPendingIntent(R.id.widget_root_dark, pendingIntent)
 
@@ -93,17 +84,25 @@ object DoubleDaysNativeRenderer {
         val tomorrow = today.plusDays(1)
         val allCourses = snapshot.courses
         val hideDate = snapshot.style?.widget_style?.hide_date ?: false
+        val pendingIntentTemplate = SoftGlassWidgetStyleHelper.createItemClickTemplatePendingIntent(context, appWidgetId)
 
         // 渲染左侧：今日课程
-        val todayCourses = allCourses.filter { it.date == today.toString() || it.date.isBlank() }
-        val remainingToday = todayCourses.filter {
-            !it.is_skipped && try { LocalTime.parse(it.end_time) > now } catch (_: Exception) { true }
+        val todayActiveCourses = allCourses.filter { (it.date == today.toString() || it.date.isBlank()) && !it.is_skipped }
+        val remainingToday = todayActiveCourses.filter {
+            SoftGlassWidgetStyleHelper.isCourseNotEnded(it.end_time, now)
         }.sortedBy { it.start_time }
+
+        val todayEmptyText = if (todayActiveCourses.isEmpty()) {
+            context.getString(R.string.text_no_courses_today)
+        } else {
+            context.getString(R.string.widget_today_courses_finished)
+        }
 
         renderColumn(
             context = context,
             rv = rv,
             appWidgetId = appWidgetId,
+            pendingIntentTemplate = pendingIntentTemplate,
             listViewId = R.id.list_view_today,
             listViewDarkId = R.id.list_view_today_dark,
             titleId = R.id.tv_today_date,
@@ -114,6 +113,7 @@ object DoubleDaysNativeRenderer {
             emptyContainerDarkId = R.id.empty_today_container_dark,
             emptyTextId = R.id.empty_today,
             emptyTextDarkId = R.id.empty_today_dark,
+            emptyText = todayEmptyText,
             date = today,
             displayCourses = remainingToday,
             currentWeek = currentWeek,
@@ -123,13 +123,15 @@ object DoubleDaysNativeRenderer {
         )
 
         // 渲染右侧：明日课程
-        val tomorrowCourses = allCourses.filter { it.date == tomorrow.toString() }
-        val effectiveTomorrow = tomorrowCourses.filter { !it.is_skipped }.sortedBy { it.start_time }
+        val effectiveTomorrow = allCourses
+            .filter { it.date == tomorrow.toString() && !it.is_skipped }
+            .sortedBy { it.start_time }
 
         renderColumn(
             context = context,
             rv = rv,
             appWidgetId = appWidgetId,
+            pendingIntentTemplate = pendingIntentTemplate,
             listViewId = R.id.list_view_tomorrow,
             listViewDarkId = R.id.list_view_tomorrow_dark,
             titleId = R.id.tv_tomorrow_date,
@@ -140,6 +142,7 @@ object DoubleDaysNativeRenderer {
             emptyContainerDarkId = R.id.empty_tomorrow_container_dark,
             emptyTextId = R.id.empty_tomorrow,
             emptyTextDarkId = R.id.empty_tomorrow_dark,
+            emptyText = context.getString(R.string.widget_no_courses_tomorrow),
             date = tomorrow,
             displayCourses = effectiveTomorrow,
             currentWeek = currentWeek,
@@ -155,13 +158,11 @@ object DoubleDaysNativeRenderer {
      * 重置小组件内部双树视图的可见性状态
      */
     private fun resetWidgetState(rv: RemoteViews) {
-        // 常规树重置
         rv.setViewVisibility(R.id.inner_content_card, View.VISIBLE)
         rv.setViewVisibility(R.id.container_full_status, View.GONE)
         rv.setViewVisibility(R.id.empty_today_container, View.GONE)
         rv.setViewVisibility(R.id.empty_tomorrow_container, View.GONE)
 
-        // 暗色树重置
         rv.setViewVisibility(R.id.inner_content_card_dark, View.VISIBLE)
         rv.setViewVisibility(R.id.container_full_status_dark, View.GONE)
         rv.setViewVisibility(R.id.empty_today_container_dark, View.GONE)
@@ -175,6 +176,7 @@ object DoubleDaysNativeRenderer {
         context: Context,
         rv: RemoteViews,
         appWidgetId: Int,
+        pendingIntentTemplate: PendingIntent,
         listViewId: Int,
         listViewDarkId: Int,
         titleId: Int,
@@ -185,6 +187,7 @@ object DoubleDaysNativeRenderer {
         emptyContainerDarkId: Int,
         emptyTextId: Int,
         emptyTextDarkId: Int,
+        emptyText: String,
         date: LocalDate,
         displayCourses: List<WidgetCourseProto>,
         currentWeek: Int,
@@ -192,7 +195,6 @@ object DoubleDaysNativeRenderer {
         hideDate: Boolean,
         snapshot: WidgetSnapshot
     ) {
-        // 1. 标题拼接（包含前缀、日期、周几和第x周）
         val prefix = if (isToday) {
             context.getString(R.string.widget_title_today)
         } else {
@@ -201,28 +203,24 @@ object DoubleDaysNativeRenderer {
         val weekDaysArray = context.resources.getStringArray(R.array.week_days_names)
         val dayOfWeekStr = weekDaysArray[date.dayOfWeek.value - 1]
 
-        // 使用快照中的周起始日进行精准跨周判定（明日模式下到达周起始日时周数 +1）
-        val firstDayOfWeekInt = if (snapshot.first_day_of_week in 1..7) snapshot.first_day_of_week else 1
-        val firstDayOfWeek = DayOfWeek.of(firstDayOfWeekInt)
-
-        val displayWeek = if (!isToday && date.dayOfWeek == firstDayOfWeek) {
-            currentWeek + 1
-        } else {
-            currentWeek
-        }
+        val displayWeek = SoftGlassWidgetStyleHelper.resolveDisplayWeek(
+            currentWeek = currentWeek,
+            displayDate = date,
+            firstDayOfWeekInt = snapshot.first_day_of_week,
+            isTomorrowMode = !isToday
+        )
         val weekStr = context.getString(R.string.status_current_week_format, displayWeek)
 
-        // 仅隐藏 MM.dd（例如：1.07）
+        // 控制列头长度，防止双列并排时在 4x2 宽度下过早截断
         val titleText = if (hideDate) {
             "$prefix $dayOfWeekStr $weekStr"
         } else {
-            "$prefix ${date.format(DATE_FORMATTER)} $dayOfWeekStr $weekStr"
+            "$prefix ${date.format(DATE_FORMATTER)} $weekStr"
         }
 
         rv.setTextViewText(titleId, titleText)
         rv.setTextViewText(titleDarkId, titleText)
 
-        // 2. 空视图与列表渲染切换
         if (displayCourses.isEmpty()) {
             rv.setViewVisibility(listViewId, View.GONE)
             rv.setViewVisibility(listViewDarkId, View.GONE)
@@ -232,9 +230,8 @@ object DoubleDaysNativeRenderer {
             rv.setViewVisibility(emptyContainerId, View.VISIBLE)
             rv.setViewVisibility(emptyContainerDarkId, View.VISIBLE)
 
-            val noCourseText = context.getString(R.string.text_no_course)
-            rv.setTextViewText(emptyTextId, noCourseText)
-            rv.setTextViewText(emptyTextDarkId, noCourseText)
+            rv.setTextViewText(emptyTextId, emptyText)
+            rv.setTextViewText(emptyTextDarkId, emptyText)
         } else {
             rv.setViewVisibility(listViewId, View.VISIBLE)
             rv.setViewVisibility(listViewDarkId, View.VISIBLE)
@@ -244,45 +241,25 @@ object DoubleDaysNativeRenderer {
             rv.setViewVisibility(emptyContainerId, View.GONE)
             rv.setViewVisibility(emptyContainerDarkId, View.GONE)
 
-            // 设置尾部统计文本：今日为“剩余”，明日为“共有”
             val countRes = if (isToday) R.string.widget_course_remaining_count else R.string.widget_course_total_count
             val countStr = context.getString(countRes, displayCourses.size)
             rv.setTextViewText(footerId, countStr)
             rv.setTextViewText(footerDarkId, countStr)
 
-            // 3. 构建 RemoteCollectionItems 并绑定至双侧 ListView
             val builder = RemoteViewsCompat.RemoteCollectionItems.Builder()
-
+            val seenIds = HashSet<Long>(displayCourses.size)
             displayCourses.forEach { course ->
                 val itemRv = CourseItemRenderer.createCompactGlassCourseItemView(context, snapshot, course)
-
                 itemRv.setOnClickFillInIntent(R.id.item_root_card, Intent())
                 itemRv.setOnClickFillInIntent(R.id.item_root_card_dark, Intent())
-
-                val itemId = if (course.id.isNotBlank()) {
-                    course.id.hashCode().toLong() and 0x7FFFFFFFFL
-                } else {
-                    "${course.name}_${course.start_time}".hashCode().toLong() and 0x7FFFFFFFFL
-                }
-                builder.addItem(itemId, itemRv)
+                builder.addItem(SoftGlassWidgetStyleHelper.buildUniqueCourseItemId(course, seenIds), itemRv)
             }
-
             builder.setHasStableIds(true)
             val collectionItems = builder.build()
 
             RemoteViewsCompat.setRemoteAdapter(context, rv, appWidgetId, listViewId, collectionItems)
             RemoteViewsCompat.setRemoteAdapter(context, rv, appWidgetId, listViewDarkId, collectionItems)
 
-            // 4. 点击 PendingIntent 模板设置
-            val clickIntentTemplate = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val pendingIntentTemplate = PendingIntent.getActivity(
-                context,
-                appWidgetId,
-                clickIntentTemplate,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            )
             rv.setPendingIntentTemplate(listViewId, pendingIntentTemplate)
             rv.setPendingIntentTemplate(listViewDarkId, pendingIntentTemplate)
         }
@@ -295,19 +272,11 @@ object DoubleDaysNativeRenderer {
         val widgetStyle = snapshot.style?.widget_style
         val alphaPercent: Float = widgetStyle?.background_alpha ?: 1.0f
         val fontScale: Float = widgetStyle?.font_scale ?: 1.0f
-        val themeMode = widgetStyle?.theme_mode
         val seedColorLong = widgetStyle?.seed_color
+        val (isDarkForLightId, isDarkForDarkId) = SoftGlassWidgetStyleHelper.resolveDualTreeDarkFlags(
+            widgetStyle?.theme_mode
+        )
 
-        val isDarkForLightId = when (themeMode) {
-            WidgetThemeModeProto.WIDGET_THEME_DARK -> true
-            else -> false
-        }
-        val isDarkForDarkId = when (themeMode) {
-            WidgetThemeModeProto.WIDGET_THEME_LIGHT -> false
-            else -> true
-        }
-
-        // 1. 应用常规亮色布局样式
         applyGroupStyle(
             rv = rv,
             isDarkMode = isDarkForLightId,
@@ -318,6 +287,7 @@ object DoubleDaysNativeRenderer {
             cardOverlayId = R.id.card_glass_overlay,
             fullStatusBgId = R.id.full_status_bg_image,
             fullStatusOverlayId = R.id.full_status_glass_overlay,
+            dividerId = R.id.widget_divider,
             todayDateId = R.id.tv_today_date,
             todayFooterId = R.id.tv_today_footer,
             tomorrowDateId = R.id.tv_tomorrow_date,
@@ -328,7 +298,6 @@ object DoubleDaysNativeRenderer {
             fullStatusMsgId = R.id.tv_full_status_msg
         )
 
-        // 2. 应用暗色布局样式
         applyGroupStyle(
             rv = rv,
             isDarkMode = isDarkForDarkId,
@@ -339,6 +308,7 @@ object DoubleDaysNativeRenderer {
             cardOverlayId = R.id.card_glass_overlay_dark,
             fullStatusBgId = R.id.full_status_bg_image_dark,
             fullStatusOverlayId = R.id.full_status_glass_overlay_dark,
+            dividerId = R.id.widget_divider_dark,
             todayDateId = R.id.tv_today_date_dark,
             todayFooterId = R.id.tv_today_footer_dark,
             tomorrowDateId = R.id.tv_tomorrow_date_dark,
@@ -363,6 +333,7 @@ object DoubleDaysNativeRenderer {
         cardOverlayId: Int,
         fullStatusBgId: Int,
         fullStatusOverlayId: Int,
+        dividerId: Int,
         todayDateId: Int,
         todayFooterId: Int,
         tomorrowDateId: Int,
@@ -377,7 +348,6 @@ object DoubleDaysNativeRenderer {
         val primaryTextColor = palette.primaryTextColor
         val secondaryTextColor = palette.secondaryTextColor
 
-        // 双层柔光玻璃背景（统一 25% 底透度 + 135° 高光倒角）
         SoftGlassWidgetStyleHelper.applySoftGlassBackground(
             rv = rv,
             bgViewId = cardBgId,
@@ -395,32 +365,29 @@ object DoubleDaysNativeRenderer {
             alphaPercent = alphaPercent
         )
 
-        // 设置文本颜色
+        // 中间分隔线随深浅色同步自适应，确保浅色玻璃下清晰可辨
+        rv.setInt(dividerId, "setBackgroundColor", primaryTextColor)
+
         rv.setTextColor(todayDateId, primaryTextColor)
         rv.setTextColor(todayFooterId, secondaryTextColor)
         rv.setTextColor(tomorrowDateId, primaryTextColor)
         rv.setTextColor(tomorrowFooterId, secondaryTextColor)
-        rv.setTextColor(emptyTodayId, secondaryTextColor)
-        rv.setTextColor(emptyTomorrowId, secondaryTextColor)
+        rv.setTextColor(emptyTodayId, palette.hintTextColor)
+        rv.setTextColor(emptyTomorrowId, palette.hintTextColor)
         rv.setTextColor(fullStatusTitleId, primaryTextColor)
         rv.setTextColor(fullStatusMsgId, secondaryTextColor)
 
-        // 基础字体大小定义 (dp)
-        val baseDateSize = 10f
-        val baseFooterSize = 8f
-        val baseEmptySize = 12f
-        val baseFullStatusTitleSize = 18f
-        val baseFullStatusMsgSize = 13f
-
         val effectiveScale = if (fontScale > 0f) fontScale else 1.0f
+        val headerScale = effectiveScale.coerceIn(0.85f, 1.15f)
+        val bodyScale = effectiveScale.coerceIn(0.85f, 1.3f)
 
-        rv.setTextViewTextSize(todayDateId, TypedValue.COMPLEX_UNIT_DIP, baseDateSize * effectiveScale)
-        rv.setTextViewTextSize(todayFooterId, TypedValue.COMPLEX_UNIT_DIP, baseFooterSize * effectiveScale)
-        rv.setTextViewTextSize(tomorrowDateId, TypedValue.COMPLEX_UNIT_DIP, baseDateSize * effectiveScale)
-        rv.setTextViewTextSize(tomorrowFooterId, TypedValue.COMPLEX_UNIT_DIP, baseFooterSize * effectiveScale)
-        rv.setTextViewTextSize(emptyTodayId, TypedValue.COMPLEX_UNIT_DIP, baseEmptySize * effectiveScale)
-        rv.setTextViewTextSize(emptyTomorrowId, TypedValue.COMPLEX_UNIT_DIP, baseEmptySize * effectiveScale)
-        rv.setTextViewTextSize(fullStatusTitleId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusTitleSize * effectiveScale)
-        rv.setTextViewTextSize(fullStatusMsgId, TypedValue.COMPLEX_UNIT_DIP, baseFullStatusMsgSize * effectiveScale)
+        rv.setTextViewTextSize(todayDateId, TypedValue.COMPLEX_UNIT_DIP, 10f * headerScale)
+        rv.setTextViewTextSize(todayFooterId, TypedValue.COMPLEX_UNIT_DIP, 9f * headerScale)
+        rv.setTextViewTextSize(tomorrowDateId, TypedValue.COMPLEX_UNIT_DIP, 10f * headerScale)
+        rv.setTextViewTextSize(tomorrowFooterId, TypedValue.COMPLEX_UNIT_DIP, 9f * headerScale)
+        rv.setTextViewTextSize(emptyTodayId, TypedValue.COMPLEX_UNIT_DIP, 12f * bodyScale)
+        rv.setTextViewTextSize(emptyTomorrowId, TypedValue.COMPLEX_UNIT_DIP, 12f * bodyScale)
+        rv.setTextViewTextSize(fullStatusTitleId, TypedValue.COMPLEX_UNIT_DIP, 18f * bodyScale)
+        rv.setTextViewTextSize(fullStatusMsgId, TypedValue.COMPLEX_UNIT_DIP, 13f * bodyScale)
     }
 }

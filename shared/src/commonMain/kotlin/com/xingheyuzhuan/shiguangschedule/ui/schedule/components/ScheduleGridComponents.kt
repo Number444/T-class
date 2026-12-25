@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,11 +59,13 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Clock
 
 /**
  * 课表项统一调度接口
  */
+@Immutable
 interface ISingleSchedulable {
     val columnIndex: Int
     val subColumnIndex: Int
@@ -73,9 +76,21 @@ interface ISingleSchedulable {
     val parentBlock: MergedCourseBlock
 }
 
+@Immutable
+data class SingleSchedulable(
+    override val columnIndex: Int,
+    override val subColumnIndex: Int,
+    override val subColumnCount: Int,
+    override val startSection: Float,
+    override val endSection: Float,
+    override val courseWrapper: CourseWithWeeks,
+    override val parentBlock: MergedCourseBlock
+) : ISingleSchedulable
+
 /**
  * 核心设计：移动意图（Move Intent）
  */
+@Immutable
 data class CourseMoveIntent(
     val parentBlock: MergedCourseBlock,     // 原始被拖拽的块
     val initialDay: Int,                   // 拖拽前是周几 (1..7)
@@ -102,6 +117,7 @@ data class ScheduleGridViewState(
 /**
  * 2. 动作收拢：外部业务逻辑响应的交互回调接口
  */
+@Stable
 interface ScheduleGridActions {
     fun onCourseBlockClicked(block: MergedCourseBlock)
     fun onGridCellClicked(day: Int, section: Int)
@@ -308,6 +324,18 @@ fun DayHeader(
                                 )
                             }
 
+                            val isToday = index == todayIndex
+                            val dayTextColor = if (isToday && style.pageTextColor == null) {
+                                MiuixTheme.colorScheme.primary
+                            } else {
+                                textColor
+                            }
+                            val daySubTextColor = if (isToday && style.pageTextColor == null) {
+                                MiuixTheme.colorScheme.primary.copy(alpha = 0.85f)
+                            } else {
+                                subTextColor
+                            }
+
                             Column(
                                 modifier = Modifier
                                     .fillMaxHeight()
@@ -319,7 +347,7 @@ fun DayHeader(
                                     text = day,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = textColor,
+                                    color = dayTextColor,
                                     maxLines = 1,
                                     style = TextStyle(
                                         lineHeight = 16.sp
@@ -331,7 +359,8 @@ fun DayHeader(
                                     Text(
                                         text = dates[index],
                                         fontSize = 10.sp,
-                                        color = subTextColor,
+                                        fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = daySubTextColor,
                                         maxLines = 1,
                                         style = TextStyle(
                                             lineHeight = 12.sp
@@ -366,6 +395,7 @@ fun TimeColumn(
     activeDragHour: Int? = null,
     activeDragMinuteStr: String? = null,
     backdrop: Backdrop? = null,
+    dragTimeProvider: (() -> Pair<Int, String>?)? = null,
 ) {
     val isDark = LocalIsDarkTheme.current
     val glassMaterial = GlassTopAppBarDefaults.buttonMaterial()
@@ -451,18 +481,23 @@ fun TimeColumn(
                     }
 
                     val h = maxHeight
-                    if (is24HourMode && activeDragMinuteStr != null && index == activeDragHour) {
-                        Box(
-                            modifier = Modifier.matchParentSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = ":$activeDragMinuteStr",
-                                fontSize = if (h < 32.dp) 11.sp else 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor
-                            )
-                        }
+                    if (is24HourMode) {
+                        DragTimeCellOverlay(
+                            index = index,
+                            heightIsCompact = h < 32.dp,
+                            activeDragHour = activeDragHour,
+                            activeDragMinuteStr = activeDragMinuteStr,
+                            dragTimeProvider = dragTimeProvider,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+
+                    val activeTextColor = if (isCurrentHourActive && style.pageTextColor == null) {
+                        MiuixTheme.colorScheme.primary
+                    } else if (isCurrentHourActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        textColor
                     }
 
                     Column(
@@ -477,8 +512,8 @@ fun TimeColumn(
                             Text(
                                 text = formatHourStr,
                                 fontSize = if (h < 32.dp) 11.sp else 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (isCurrentHourActive) MaterialTheme.colorScheme.primary else textColor
+                                fontWeight = if (isCurrentHourActive) FontWeight.Bold else FontWeight.Medium,
+                                color = activeTextColor
                             )
                         } else {
                             val slot = timeSlots.getOrNull(index)
@@ -487,7 +522,8 @@ fun TimeColumn(
                                     text = slot.alias ?: slot.number.toString(),
                                     fontSize = if (h < 32.dp) 11.sp else 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = textColor,
+                                    color = activeTextColor,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (!style.hideSectionTime) {
@@ -564,11 +600,50 @@ fun BoxScope.CourseEditHandles(
 }
 
 @Composable
+private fun DragTimeCellOverlay(
+    index: Int,
+    heightIsCompact: Boolean,
+    activeDragHour: Int?,
+    activeDragMinuteStr: String?,
+    dragTimeProvider: (() -> Pair<Int, String>?)?,
+    modifier: Modifier = Modifier
+) {
+    val dragPair = dragTimeProvider?.invoke()
+    val hour = dragPair?.first ?: activeDragHour
+    val minuteStr = dragPair?.second ?: activeDragMinuteStr
+    if (minuteStr != null && index == hour) {
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MiuixTheme.colorScheme.primary)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = ":$minuteStr",
+                    fontSize = if (heightIsCompact) 10.sp else 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.onPrimary,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun EditHandleDot() {
     Box(
         modifier = Modifier
-            .size(12.dp)
-            .background(Color(0xFF2196F3), CircleShape)
+            .size(14.dp)
+            .shadow(2.dp, CircleShape, clip = false)
+            .background(Color.White, CircleShape)
+            .padding(2.dp)
+            .background(MiuixTheme.colorScheme.primary, CircleShape)
     )
 }
 
@@ -591,15 +666,17 @@ fun calculateSingleSchedulables(
         if (displayIdx != -1) {
             val layoutInfo = block.nonActiveRanges.firstOrNull() ?: (0f to 1f)
             block.courses.firstOrNull()?.let { course ->
-                list.add(object : ISingleSchedulable {
-                    override val columnIndex = displayIdx
-                    override val subColumnIndex = layoutInfo.first.toInt()
-                    override val subColumnCount = layoutInfo.second.toInt()
-                    override val startSection = block.startSection
-                    override val endSection = block.endSection
-                    override val courseWrapper = course
-                    override val parentBlock = block.copy(courses = listOf(course))
-                })
+                list.add(
+                    SingleSchedulable(
+                        columnIndex = displayIdx,
+                        subColumnIndex = layoutInfo.first.toInt(),
+                        subColumnCount = layoutInfo.second.toInt(),
+                        startSection = block.startSection,
+                        endSection = block.endSection,
+                        courseWrapper = course,
+                        parentBlock = block.copy(courses = listOf(course))
+                    )
+                )
             }
         }
     }

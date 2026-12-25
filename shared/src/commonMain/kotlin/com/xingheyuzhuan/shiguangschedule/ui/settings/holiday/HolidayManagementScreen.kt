@@ -11,10 +11,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,12 +28,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -42,6 +43,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassFab
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButton
+import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSegmentedTabs
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
 import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
@@ -62,6 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -224,15 +228,17 @@ fun HolidayManagementScreen(
                 Text(
                     text = stringResource(Res.string.holiday_empty_hint),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.align(Alignment.Center)
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp)
                 )
             } else {
+                val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 // 节假日双列网格列表
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = navBottom + 88.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -314,6 +320,7 @@ private fun HolidayGridCard(
                 Text(
                     text = holiday.name,
                     style = MaterialTheme.typography.titleMedium,
+                    color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -322,7 +329,7 @@ private fun HolidayGridCard(
                 Text(
                     text = stringResource(if (holiday.isHoliday) Res.string.holiday_type_off else Res.string.holiday_type_work),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (holiday.isHoliday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    color = if (holiday.isHoliday) MiuixTheme.colorScheme.primary else Color(0xFFE53935)
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -330,7 +337,7 @@ private fun HolidayGridCard(
             Text(
                 text = holiday.dates.sorted().joinToString(", ").ifEmpty { stringResource(Res.string.holiday_no_selected_dates) },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -371,18 +378,16 @@ private fun HolidayEditDialog(
                 modifier = Modifier.fillMaxWidth()
             )
             // 类型切换 (休/班)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = isHoliday,
-                    onClick = { isHoliday = true },
-                    label = { Text(stringResource(Res.string.holiday_type_off)) }
-                )
-                FilterChip(
-                    selected = !isHoliday,
-                    onClick = { isHoliday = false },
-                    label = { Text(stringResource(Res.string.holiday_type_work)) }
-                )
-            }
+            val typeTabs = listOf(
+                stringResource(Res.string.holiday_type_off),
+                stringResource(Res.string.holiday_type_work),
+            )
+            MiuixSegmentedTabs(
+                tabs = typeTabs,
+                selectedTabIndex = if (isHoliday) 0 else 1,
+                onTabSelected = { idx -> isHoliday = (idx == 0) },
+                modifier = Modifier.fillMaxWidth(),
+            )
             // 日期管理展示区域
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -409,6 +414,7 @@ private fun HolidayEditDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .heightIn(max = 560.dp)
             ) {
                 // 已选日期预览及快速清空区

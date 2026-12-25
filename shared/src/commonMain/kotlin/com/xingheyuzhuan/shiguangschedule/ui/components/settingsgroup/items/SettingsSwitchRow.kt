@@ -23,19 +23,21 @@ fun SettingsSwitchRow(
     enabled: Boolean = true,
     @Suppress("UNUSED_PARAMETER") shapes: ListItemShapes? = null,
 ) {
+    val inSettingsCard = LocalInMiuixSettingsCard.current
+    val normalizedSummary = subtitle?.takeIf { it.isNotEmpty() }
     val rowContent: @Composable () -> Unit = {
         SwitchPreference(
             checked = checked,
             onCheckedChange = onCheckedChange,
             title = title,
-            summary = subtitle,
+            summary = normalizedSummary,
             startAction = leading,
             enabled = enabled,
-            modifier = if (LocalInMiuixSettingsCard.current) modifier else Modifier.fillMaxWidth(),
+            modifier = if (inSettingsCard) modifier else Modifier.fillMaxWidth(),
         )
     }
 
-    if (LocalInMiuixSettingsCard.current) {
+    if (inSettingsCard) {
         rowContent()
     } else {
         Card(modifier = modifier.fillMaxWidth()) {

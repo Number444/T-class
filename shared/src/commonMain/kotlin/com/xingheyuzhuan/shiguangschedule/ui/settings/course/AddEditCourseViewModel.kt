@@ -281,7 +281,8 @@ class AddEditCourseViewModel(
     fun onSave() {
         viewModelScope.launch {
             val state = uiState.value
-            if (state.name.isBlank()) return@launch
+            val trimmedName = state.name.trim()
+            if (trimmedName.isEmpty()) return@launch
 
             val tableId = state.currentCourseTableId.orEmpty()
             val currentSchemeDbIds = state.schemes.mapNotNull { it.dbId }.toSet()
@@ -294,11 +295,11 @@ class AddEditCourseViewModel(
                 val course = Course(
                     id = scheme.dbId ?: Uuid.random().toString(),
                     courseTableId = tableId,
-                    name = state.name,
-                    teacher = scheme.teacher,
-                    position = scheme.position,
+                    name = trimmedName,
+                    teacher = scheme.teacher.trim(),
+                    position = scheme.position.trim(),
                     credit = scheme.credit.toFloatOrNull(),
-                    remark = scheme.remark,
+                    remark = scheme.remark.trim(),
                     day = scheme.day,
                     startSection = if (scheme.isCustomTime) null else scheme.startSection,
                     endSection = if (scheme.isCustomTime) null else scheme.endSection,

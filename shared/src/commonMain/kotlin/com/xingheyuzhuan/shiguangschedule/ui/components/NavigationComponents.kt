@@ -224,13 +224,15 @@ private fun CompactNavigation(
         .asPaddingValues()
         .calculateBottomPadding()
     val barBottomPadding = (navBarBottom + 4.dp).coerceAtLeast(24.dp)
-    val clearance = with(density) { barHeightPx.toDp() } + barBottomPadding
+    val barHeightDp = if (barHeightPx > 0) with(density) { barHeightPx.toDp() } else 64.dp
+    val clearance = barHeightDp + barBottomPadding
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop {
         drawRect(surfaceColor)
         drawContent()
     }
     val dropdownHostState = remember { GlassDropdownHostState() }
+    val dismissDropdown = remember(dropdownHostState) { { dropdownHostState.dismissFromOutside() } }
 
     val reserveNavigationSpace = !NavigationBarController.isHiddenRequested &&
         currentDestination is Destination.MainDestination
@@ -280,7 +282,7 @@ private fun CompactNavigation(
 
         GlassDropdownPopup(
             show = dropdownHostState.show,
-            onDismissRequest = { dropdownHostState.dismissFromOutside() },
+            onDismissRequest = dismissDropdown,
             anchorBounds = dropdownHostState.anchorBounds,
             backdrop = backdrop,
         ) {

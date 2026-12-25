@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,12 +55,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import shiguangschedule.shared.generated.resources.Res
-import shiguangschedule.shared.generated.resources.a11y_back
 import shiguangschedule.shared.generated.resources.action_cancel
 import shiguangschedule.shared.generated.resources.action_confirm
 import shiguangschedule.shared.generated.resources.action_reset
 import shiguangschedule.shared.generated.resources.action_reset_style
-import shiguangschedule.shared.generated.resources.arrow_back_24px
 import shiguangschedule.shared.generated.resources.dialog_reset_message
 import shiguangschedule.shared.generated.resources.dialog_reset_title
 import shiguangschedule.shared.generated.resources.label_font_scale
@@ -202,6 +204,8 @@ fun WidgetStyleSettingsScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }
@@ -279,7 +283,8 @@ private fun WidgetSeedColorPickerItem(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = MiuixTheme.colorScheme.onSurface,
         )
 
         if (currentColor != null) {
@@ -288,13 +293,13 @@ private fun WidgetSeedColorPickerItem(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(currentColor)
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), CircleShape)
+                    .border(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.6f), CircleShape)
             )
         } else {
             Text(
                 text = stringResource(Res.string.status_not_set),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         }
     }
@@ -311,20 +316,25 @@ private fun WidgetSeedColorPickerItem(
                     Icon(
                         vectorResource(Res.drawable.refresh_24px),
                         contentDescription = null,
+                        tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(Res.string.action_reset))
+                    Text(
+                        text = stringResource(Res.string.action_reset),
+                        color = MiuixTheme.colorScheme.primary,
+                    )
                 }
             },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 28.dp, top = 8.dp),
+                    .navigationBarsPadding()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 16.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val pickerInitialColor = currentColor ?: MaterialTheme.colorScheme.primary
+                val pickerInitialColor = currentColor ?: MiuixTheme.colorScheme.primary
 
                 AdvancedColorPicker(
                     initialColor = pickerInitialColor,

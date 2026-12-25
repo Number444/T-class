@@ -192,6 +192,7 @@ class WeeklyScheduleViewModel(
                 val previousState = _uiState.value
 
                 WeeklyScheduleUiState(
+                    isLoaded = true,
                     style = configPkg.style,
                     showWeekends = config?.showWeekends ?: false,
                     totalWeeks = totalWeeks,
@@ -225,12 +226,12 @@ class WeeklyScheduleViewModel(
     }
 
     private fun fixInvalidCourseColors(courses: List<CourseWithWeeks>, style: ScheduleGridStyle) {
+        val validRange = style.courseColorMaps.indices
+        val invalidCourses = courses.filter { it.course.colorInt !in validRange }
+        if (invalidCourses.isEmpty()) return
         viewModelScope.launch {
-            val validRange = style.courseColorMaps.indices
-            courses.forEach { cw ->
-                if (cw.course.colorInt !in validRange) {
-                    courseTableRepository.updateCourseColor(cw.course.id, style.generateRandomColorIndex())
-                }
+            invalidCourses.forEach { cw ->
+                courseTableRepository.updateCourseColor(cw.course.id, style.generateRandomColorIndex())
             }
         }
     }

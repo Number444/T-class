@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -94,7 +95,6 @@ import shiguangschedule.shared.generated.resources.close_24px
 import shiguangschedule.shared.generated.resources.label_recent_visit
 import shiguangschedule.shared.generated.resources.school_24px
 import shiguangschedule.shared.generated.resources.search_hint_school
-import shiguangschedule.shared.generated.resources.text_no_adapter_for_category
 import shiguangschedule.shared.generated.resources.text_no_school_found
 import shiguangschedule.shared.generated.resources.title_update_repo_screen
 import shiguangschedule.shared.generated.resources.update_24px
@@ -181,8 +181,22 @@ fun SchoolSelectionListScreen(
                             onExpandedChange = {},
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = {
-                                Text(placeholderText)
+                                Text(
+                                    text = placeholderText,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
                             },
+                            colors = SearchBarDefaults.inputFieldColors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedTextColor = MiuixTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MiuixTheme.colorScheme.onSurface,
+                                cursorColor = MiuixTheme.colorScheme.primary,
+                                focusedPlaceholderColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                unfocusedPlaceholderColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                focusedTrailingIconColor = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                unfocusedTrailingIconColor = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            ),
                             trailingIcon = {
                                 if (textFieldState.text.isNotEmpty()) {
                                     IconButton(onClick = { textFieldState.clearText() }) {
@@ -483,7 +497,7 @@ private fun RecentSchoolCard(
                                 imageVector = vectorResource(Res.drawable.close_24px),
                                 contentDescription = stringResource(Res.string.a11y_delete),
                                 modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.outline
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                             )
                         }
                     }

@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,6 +108,8 @@ fun MiuixGlassDialog(
                                 text = dismissText,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -123,6 +128,8 @@ fun MiuixGlassDialog(
                                 text = confirmText,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -198,6 +205,9 @@ fun MiuixGlassFab(
     }
 }
 
+private val SegmentedOuterShape = RoundedCornerShape(14.dp)
+private val SegmentedThumbShape = RoundedCornerShape(11.dp)
+
 /**
  * 统一的 HyperOS 4 分段选择器（浅/深灰圆角底槽 + 浮起高亮滑块），
  * 解决白底选中项贴白卡隐身、杂乱描边与长文案截断问题，自带空列表防护。
@@ -211,17 +221,15 @@ fun MiuixSegmentedTabs(
 ) {
     if (tabs.isEmpty()) return
     val isDark = LocalIsDarkTheme.current
-    val trackColor = if (isDark) Color(0xFF262629) else Color(0xFFEBECEF)
-    val selectedColor = if (isDark) Color(0xFF3E3E42) else Color.White
+    val trackColor = if (isDark) Color(0xFF1F1F23) else Color(0xFFEBECEF)
+    val selectedColor = if (isDark) Color(0xFF3C3C42) else Color.White
     val selectedTextColor = MiuixTheme.colorScheme.onSurface
     val unselectedTextColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val outerShape = RoundedCornerShape(14.dp)
-    val thumbShape = RoundedCornerShape(11.dp)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(outerShape)
+            .clip(SegmentedOuterShape)
             .background(trackColor)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -237,7 +245,7 @@ fun MiuixSegmentedTabs(
                         if (selected && !isDark) {
                             Modifier.shadow(
                                 elevation = 2.dp,
-                                shape = thumbShape,
+                                shape = SegmentedThumbShape,
                                 ambientColor = Color.Black.copy(alpha = 0.08f),
                                 spotColor = Color.Black.copy(alpha = 0.08f),
                             )
@@ -245,9 +253,12 @@ fun MiuixSegmentedTabs(
                             Modifier
                         }
                     )
-                    .clip(thumbShape)
+                    .clip(SegmentedThumbShape)
                     .background(if (selected) selectedColor else Color.Transparent)
-                    .clickable { onTabSelected(index) }
+                    .semantics {
+                        this.selected = selected
+                    }
+                    .clickable(role = Role.Tab) { onTabSelected(index) }
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -291,7 +302,7 @@ fun MiuixTextField(
 ) {
     val effectiveLabel = if (label.isNotEmpty()) label else placeholder
     val effectiveUseAsPlaceholder = useLabelAsPlaceholder || (label.isEmpty() && placeholder.isNotEmpty())
-    val errorColor = Color(0xFFE53935)
+    val errorColor = if (LocalIsDarkTheme.current) Color(0xFFFF6B6B) else Color(0xFFE53935)
     val colors = if (isError) {
         MiuixTextFieldDefaults.textFieldColors(
             borderColor = errorColor,
@@ -321,7 +332,7 @@ fun MiuixTextField(
             visualTransformation = visualTransformation,
         )
         if (!supportingText.isNullOrEmpty()) {
-            Text(
+            MiuixText(
                 text = supportingText,
                 color = if (isError) errorColor else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 12.sp,

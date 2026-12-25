@@ -2,7 +2,6 @@
 
 package com.xingheyuzhuan.shiguangschedule.ui.settings
 
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,17 +31,14 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.Destination
@@ -191,17 +187,17 @@ fun SettingsScreen(
                     GeneralSettingsSection(
                         modifier = Modifier.padding(top = 8.dp),
                         showNonCurrentWeek = appSettings.showNonCurrentWeekCourses,
-                        onShowNonCurrentWeekChanged = { isChecked -> viewModel.onShowNonCurrentWeekChanged(isChecked) },
+                        onShowNonCurrentWeekChanged = viewModel::onShowNonCurrentWeekChanged,
                         showWeekends = showWeekends,
-                        onShowWeekendsChanged = { isChecked -> viewModel.onShowWeekendsChanged(isChecked) },
+                        onShowWeekendsChanged = viewModel::onShowWeekendsChanged,
                         semesterStartDate = semesterStartDate,
                         semesterTotalWeeks = semesterTotalWeeks,
                         firstDayOfWeekInt = firstDayOfWeekInt,
                         displayCurrentWeek = displayCurrentWeek,
                         onSemesterStartDateClick = { showDatePickerModal = true },
-                        onSemesterTotalWeeksSelected = { viewModel.onSemesterTotalWeeksSelected(it) },
-                        onCurrentWeekManuallySet = { viewModel.onCurrentWeekManuallySet(it) },
-                        onFirstDayOfWeekSelected = { viewModel.onFirstDayOfWeekSelected(it) },
+                        onSemesterTotalWeeksSelected = viewModel::onSemesterTotalWeeksSelected,
+                        onCurrentWeekManuallySet = viewModel::onCurrentWeekManuallySet,
+                        onFirstDayOfWeekSelected = viewModel::onFirstDayOfWeekSelected,
                         onQuickActionsClick = { onNavigate(Destination.QuickActions) }
                     )
                 }
@@ -268,6 +264,15 @@ private fun GeneralSettingsSection(
     var manualWeekMenuExpanded by remember { mutableStateOf(false) }
     var firstDayOfWeekMenuExpanded by remember { mutableStateOf(false) }
 
+    val totalWeeksOptions = remember { (1..30).toList() }
+    val manualWeekOptions = remember(semesterTotalWeeks) { listOf(null) + (1..semesterTotalWeeks).toList() }
+    val firstDayOptions = remember {
+        listOf(
+            DayOfWeek.MONDAY.isoDayNumber,
+            DayOfWeek.SUNDAY.isoDayNumber
+        )
+    }
+
     SettingsGroupCard(
         modifier = modifier,
         title = stringResource(Res.string.section_title_general_settings)
@@ -308,7 +313,7 @@ private fun GeneralSettingsSection(
                     Text(
                         text = formattedDate,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
             )
@@ -328,13 +333,13 @@ private fun GeneralSettingsSection(
                             Text(
                                 text = stringResource(Res.string.status_total_weeks_format, semesterTotalWeeks),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
                             SettingsIcon(imageVector = vectorResource(Res.drawable.expand_all_24px))
                         }
                         VerticalSelectionMenu(
                             expanded = totalWeeksMenuExpanded,
-                            values = (1..30).toList(),
+                            values = totalWeeksOptions,
                             selectedValue = semesterTotalWeeks,
                             onDismiss = { totalWeeksMenuExpanded = false },
                             onConfirm = onSemesterTotalWeeksSelected,
@@ -365,13 +370,13 @@ private fun GeneralSettingsSection(
                             Text(
                                 text = weekStatusText,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
                             SettingsIcon(imageVector = vectorResource(Res.drawable.expand_all_24px))
                         }
                         VerticalSelectionMenu(
                             expanded = manualWeekMenuExpanded,
-                            values = listOf(null) + (1..semesterTotalWeeks).toList(),
+                            values = manualWeekOptions,
                             selectedValue = displayCurrentWeek,
                             onDismiss = { manualWeekMenuExpanded = false },
                             onConfirm = onCurrentWeekManuallySet,
@@ -405,16 +410,13 @@ private fun GeneralSettingsSection(
                             Text(
                                 text = dayText,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
                             SettingsIcon(imageVector = vectorResource(Res.drawable.expand_all_24px))
                         }
                         VerticalSelectionMenu(
                             expanded = firstDayOfWeekMenuExpanded,
-                            values = listOf(
-                                DayOfWeek.MONDAY.isoDayNumber,
-                                DayOfWeek.SUNDAY.isoDayNumber
-                            ),
+                            values = firstDayOptions,
                             selectedValue = firstDayOfWeekInt,
                             onDismiss = { firstDayOfWeekMenuExpanded = false },
                             onConfirm = onFirstDayOfWeekSelected,

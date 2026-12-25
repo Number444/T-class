@@ -20,9 +20,13 @@ import com.xingheyuzhuan.shiguangschedule.widget.tiny.TinyNativeRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -39,22 +43,58 @@ private object WidgetDependencyContainer : KoinComponent {
     val styleSettingsRepository: StyleSettingsRepository by inject()
 }
 
+private val nativeWidgetConfigs: List<Pair<Class<*>, RenderFunc>> = listOf(
+    TinyNativeProvider::class.java to { ctx, snap, id -> TinyNativeRenderer.render(ctx, snap, id) },
+    CompactNativeProvider::class.java to { ctx, snap, id -> CompactNativeRenderer.render(ctx, snap, id) },
+    DoubleDaysNativeProvider::class.java to { ctx, snap, id -> DoubleDaysNativeRenderer.render(ctx, snap, id) },
+    ListVerticalNativeProvider::class.java to { ctx, snap, id -> ListVerticalNativeRenderer.render(ctx, snap, id) }
+)
+
+/**
+ * 检查桌面上是否仍有任意类型的课程表小组件处于激活状态
+ */
+internal fun hasAnyActiveWidgets(context: Context): Boolean {
+    val appWidgetManager = AppWidgetManager.getInstance(context)
+    return nativeWidgetConfigs.any { (providerClass, _) ->
+        appWidgetManager.getAppWidgetIds(ComponentName(context, providerClass)).isNotEmpty()
+    }
+}
+
 /**
  * 全局防抖管理中心
  * 用于拦截拖动滑块、频繁数据监听引起的密集 updateAppWidget 调用
  */
 object WidgetUpdateDebouncer {
+    @Volatile
     private var updateJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Default)
+    private val updateMutex = Mutex()
 
     /**
      * 触发带防抖功能的更新
      * @param delayMillis 触发等待间隔，默认 300ms
      */
     fun requestUpdate(context: Context, delayMillis: Long = 300L) {
-        updateJob?.cancel() // 取消未完成的排队任务
-        updateJob = scope.launch {
-            delay(delayMillis.milliseconds)
+        synchronized(this) {
+            updateJob?.cancel() // 取消未完成的排队任务
+            updateJob = scope.launch {
+                delay(delayMillis.milliseconds)
+                updateMutex.withLock {
+                    realUpdateAllWidgets(context)
+                }
+            }
+        }
+    }
+
+    /**
+     * 立即执行并挂起等待所有激活的小组件完成更新（供 WorkManager 后台任务使用）
+     */
+    suspend fun requestUpdateNow(context: Context) {
+        synchronized(this) {
+            updateJob?.cancel()
+            updateJob = null
+        }
+        updateMutex.withLock {
             realUpdateAllWidgets(context)
         }
     }
@@ -69,33 +109,64 @@ suspend fun updateAllWidgets(context: Context) {
 }
 
 /**
+ * 立即执行并等待所有小组件刷新完成（不走防抖、不提前返回）
+ */
+suspend fun updateAllWidgetsNow(context: Context) {
+    WidgetUpdateDebouncer.requestUpdateNow(context)
+}
+
+/**
  * 实际执行全量更新的私有核心方法
  */
 private suspend fun realUpdateAllWidgets(context: Context) {
     try {
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val activeTargets = nativeWidgetConfigs.mapNotNull { (providerClass, renderFunc) ->
+            val ids = appWidgetManager.getAppWidgetIds(ComponentName(context, providerClass))
+            if (ids.isNotEmpty()) Triple(providerClass, renderFunc, ids) else null
+        }
+
+        // 桌面上无任何激活的小组件时，跳过所有数据库与样式查询
+        if (activeTargets.isEmpty()) {
+            Log.d("WidgetUpdateHelper", "无激活的桌面小组件，跳过本次同步与渲染")
+            return
+        }
+
         // 1. 从 Koin 容器中动态获取单例化的仓库
         val repository = WidgetDependencyContainer.repository
         val styleSettingsRepository = WidgetDependencyContainer.styleSettingsRepository
 
-        // 2. 准备基础数据
+        // 2. 并发拉取基础数据（带超时保护）
         val today = LocalDate.now()
         val tomorrow = today.plusDays(1)
 
-        val dbCourses = withTimeoutOrNull(3.seconds) {
-            repository.getWidgetCoursesByDateRange(today.toString(), tomorrow.toString()).first()
-        } ?: emptyList()
-
-        val currentWeek = withTimeoutOrNull(2.seconds) {
-            repository.getCurrentWeekFlow().first()
-        } ?: 0
-
-        // 获取小组件设置（包含开学日期和周起始日）
-        val appSettings = withTimeoutOrNull(2.seconds) {
-            repository.getAppSettingsFlow().first()
-        }
-
-        val currentStyle = withTimeoutOrNull(2.seconds) {
-            styleSettingsRepository.getStyleOnce()
+        val (dbCourses, currentWeek, appSettings, currentStyle) = coroutineScope {
+            val coursesDeferred = async {
+                withTimeoutOrNull(3.seconds) {
+                    repository.getWidgetCoursesByDateRange(today.toString(), tomorrow.toString()).first()
+                } ?: emptyList()
+            }
+            val weekDeferred = async {
+                withTimeoutOrNull(2.seconds) {
+                    repository.getCurrentWeekFlow().first()
+                } ?: 0
+            }
+            val settingsDeferred = async {
+                withTimeoutOrNull(2.seconds) {
+                    repository.getAppSettingsFlow().first()
+                }
+            }
+            val styleDeferred = async {
+                withTimeoutOrNull(2.seconds) {
+                    styleSettingsRepository.getStyleOnce()
+                }
+            }
+            DataFetchResult(
+                coursesDeferred.await(),
+                weekDeferred.await(),
+                settingsDeferred.await(),
+                styleDeferred.await()
+            )
         }
 
         val finalStyleToSync = currentStyle?.toProto() ?: ScheduleGridStyle.DEFAULT.toProto()
@@ -139,37 +210,16 @@ private suspend fun realUpdateAllWidgets(context: Context) {
             first_day_of_week = firstDayOfWeek
         )
 
-        // 4. 定义所有原生尺寸的映射列表
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-
-        val nativeConfigs: List<Pair<Class<*>, RenderFunc>> = listOf(
-            TinyNativeProvider::class.java to { ctx, snap, id -> TinyNativeRenderer.render(ctx, snap, id) },
-            CompactNativeProvider::class.java to { ctx, snap, id -> CompactNativeRenderer.render(ctx, snap, id) },
-            DoubleDaysNativeProvider::class.java to { ctx, snap, id -> DoubleDaysNativeRenderer.render(ctx, snap, id) },
-            ListVerticalNativeProvider::class.java to { ctx, snap, id -> ListVerticalNativeRenderer.render(ctx, snap, id) }
-        )
-
-        // 5. 统一分发更新
-        nativeConfigs.forEachIndexed { index, (providerClass, renderFunc) ->
-            val componentName = ComponentName(context, providerClass)
-            val ids = appWidgetManager.getAppWidgetIds(componentName)
-
-            if (ids.isNotEmpty()) {
-                if (index > 0) {
-                    delay(300.milliseconds)
+        // 4. 统一分发更新（仅更新存在实例的规格）
+        for ((providerClass, renderFunc, ids) in activeTargets) {
+            try {
+                for (appWidgetId in ids) {
+                    val remoteViews = renderFunc(context, snapshot, appWidgetId)
+                    appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
                 }
-
-                try {
-                    // 逐个更新对应的 appWidgetId
-                    for (appWidgetId in ids) {
-                        val remoteViews = renderFunc(context, snapshot, appWidgetId)
-                        appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
-                    }
-
-                    Log.d("WidgetUpdateHelper", "成功刷新规格 ${providerClass.simpleName}")
-                } catch (e: Exception) {
-                    Log.e("WidgetUpdateHelper", "规格 ${providerClass.simpleName} 渲染失败", e)
-                }
+                Log.d("WidgetUpdateHelper", "成功刷新规格 ${providerClass.simpleName} (${ids.size} 个实例)")
+            } catch (e: Exception) {
+                Log.e("WidgetUpdateHelper", "规格 ${providerClass.simpleName} 渲染失败", e)
             }
         }
 
@@ -177,3 +227,10 @@ private suspend fun realUpdateAllWidgets(context: Context) {
         Log.e("WidgetUpdateHelper", "更新流程异常: ${e.stackTraceToString()}")
     }
 }
+
+private data class DataFetchResult(
+    val dbCourses: List<com.xingheyuzhuan.shiguangschedule.data.db.widget.WidgetCourse>,
+    val currentWeek: Int,
+    val appSettings: com.xingheyuzhuan.shiguangschedule.data.db.widget.WidgetAppSettings?,
+    val currentStyle: ScheduleGridStyle?
+)

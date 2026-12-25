@@ -11,10 +11,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +36,7 @@ import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeSlot
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.BorderTypeProto
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.ScheduleModeProto
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun CourseBlock(
@@ -64,50 +67,64 @@ fun CourseBlock(
     val s10 = (10 * style.fontScale).sp
 
     // 核心分支逻辑：判断 24小时模式 与 节次模式 的时间文本渲染
-    val customStartTime = course.customStartTime
-    val customEndTime = course.customEndTime
-    val customTimeString = if (customStartTime != null && customEndTime != null) "$customStartTime - $customEndTime" else null
-    val isCustomTimeCourse = customTimeString != null
+    val timeTextToShow = remember(
+        timeSlots,
+        course.startSection,
+        course.endSection,
+        course.customStartTime,
+        course.customEndTime,
+        style.scheduleMode,
+        style.showStartTime
+    ) {
+        val customStartTime = course.customStartTime
+        val customEndTime = course.customEndTime
+        val customTimeString = if (customStartTime != null && customEndTime != null) "$customStartTime - $customEndTime" else null
+        val isCustomTimeCourse = customTimeString != null
 
-    val timeTextToShow = if (style.scheduleMode == ScheduleModeProto.TIME_24H_MODE) {
-        // 24小时绝对时间轴模式：全部课程都显示起止时间
-        if (isCustomTimeCourse) {
-            customTimeString
+        if (style.scheduleMode == ScheduleModeProto.TIME_24H_MODE) {
+            if (isCustomTimeCourse) {
+                customTimeString
+            } else {
+                val startSlot = timeSlots.find { it.number == course.startSection }
+                val endSlot = timeSlots.find { it.number == course.endSection }
+                if (startSlot != null && endSlot != null) "${startSlot.startTime} - ${endSlot.endTime}" else null
+            }
         } else {
-            val startSlot = timeSlots.find { it.number == course.startSection }
-            val endSlot = timeSlots.find { it.number == course.endSection }
-            if (startSlot != null && endSlot != null) "${startSlot.startTime} - ${endSlot.endTime}" else null
-        }
-    } else {
-        // 传统节次模式：只有自定义课程显示起止时间；普通节次课程只有在开启展示开始时间时才显示开始时间
-        if (isCustomTimeCourse) {
-            customTimeString
-        } else if (style.showStartTime) {
-            timeSlots.find { it.number == course.startSection }?.startTime
-        } else {
-            null
+            if (isCustomTimeCourse) {
+                customTimeString
+            } else if (style.showStartTime) {
+                timeSlots.find { it.number == course.startSection }?.startTime
+            } else {
+                null
+            }
         }
     }
 
     // 边框样式配置
-    val borderColor = if (isFloating) Color(0xFF2196F3) else MaterialTheme.colorScheme.outline
+    val borderColor = if (isFloating) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     val borderWidth = if (isFloating) 2.dp else 1.dp
     val borderAlpha = if (isFloating) 1.0f else style.courseBlockAlpha
-    val shape = RoundedCornerShape(style.courseBlockCornerRadius)
+    val shape = remember(style.courseBlockCornerRadius) { RoundedCornerShape(style.courseBlockCornerRadius) }
 
     val borderModifier = when (style.borderType) {
         BorderTypeProto.BORDER_TYPE_SOLID -> {
             Modifier.border(borderWidth, borderColor.copy(alpha = borderAlpha), shape)
         }
         BorderTypeProto.BORDER_TYPE_DASHED -> {
-            Modifier.drawBehind {
-                val strokeWidth = borderWidth.toPx()
-                val dashPathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 10f), 0f)
-                drawOutline(
-                    outline = shape.createOutline(size, layoutDirection, this),
-                    color = borderColor.copy(alpha = borderAlpha),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeWidth, pathEffect = dashPathEffect)
+            val resolvedBorderColor = borderColor.copy(alpha = borderAlpha)
+            Modifier.drawWithCache {
+                val stroke = Stroke(
+                    width = borderWidth.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 10f), 0f)
                 )
+                val outline = shape.createOutline(size, layoutDirection, this)
+                onDrawBehind {
+                    drawOutline(
+                        outline = outline,
+                        color = resolvedBorderColor,
+                        style = stroke
+                    )
+                }
             }
         }
         else -> {
@@ -116,7 +133,11 @@ fun CourseBlock(
     }
 
     val horizontalAlignment = if (style.textAlignCenterHorizontal) Alignment.CenterHorizontally else Alignment.Start
-    val verticalArrangement = if (style.textAlignCenterVertical) Arrangement.Center else Arrangement.Top
+    val verticalArrangement = if (style.textAlignCenterVertical) {
+        Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
+    } else {
+        Arrangement.spacedBy(1.dp, Alignment.Top)
+    }
     val textAlign = if (style.textAlignCenterHorizontal) TextAlign.Center else TextAlign.Start
 
     // 选中捏起时，增加三维物理阴影
@@ -147,6 +168,8 @@ fun CourseBlock(
                     color = textColor.copy(alpha = 0.8f),
                     fontWeight = FontWeight.SemiBold,
                     textAlign = textAlign,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(lineHeight = 1.em)
                 )
             }
@@ -165,7 +188,14 @@ fun CourseBlock(
             if (!style.hideTeacher) {
                 val teacher = course.teacher
                 if (teacher.isNotBlank()) {
-                    Text(text = teacher, fontSize = s10, color = textColor, textAlign = textAlign, overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeight = 1.em))
+                    Text(
+                        text = teacher,
+                        fontSize = s10,
+                        color = textColor.copy(alpha = 0.9f),
+                        textAlign = textAlign,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(lineHeight = 1.05.em)
+                    )
                 }
             }
 
@@ -173,26 +203,36 @@ fun CourseBlock(
                 val position = course.position
                 if (position.isNotBlank()) {
                     val prefix = if (style.removeLocationAt) "" else "@"
-                    Text(text = "$prefix$position", fontSize = s10, color = textColor, textAlign = textAlign, overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeight = 1.em))
+                    Text(
+                        text = "$prefix$position",
+                        fontSize = s10,
+                        color = textColor.copy(alpha = 0.9f),
+                        textAlign = textAlign,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(lineHeight = 1.05.em)
+                    )
                 }
             }
         }
 
         // 当单课不是当前周时，进行干净的全局遮罩染色与虚化斜线绘制
         if (isVisualDemoted && !isFloating) {
+            val maskColor = (if (isDarkTheme) Color.Black else Color.White).copy(alpha = 0.618f)
+            val stripeColor = (if (isDarkTheme) Color.White else Color.Black).copy(alpha = 0.06f)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(color = (if (isDarkTheme) Color.Black else Color.White).copy(alpha = 0.618f))
-                    .drawBehind {
+                    .background(color = maskColor)
+                    .drawWithCache {
                         val stripeWidth = 5.dp.toPx()
-                        val stripeColor = (if (isDarkTheme) Color.White else Color.Black).copy(alpha = 0.06f)
                         val brush = Brush.linearGradient(
                             0.0f to stripeColor, 0.45f to stripeColor,
                             0.55f to Color.Transparent, 1.0f to Color.Transparent,
                             start = Offset(0f, 0f), end = Offset(stripeWidth, stripeWidth), tileMode = TileMode.Repeated
                         )
-                        drawRect(brush = brush)
+                        onDrawBehind {
+                            drawRect(brush = brush)
+                        }
                     }
             )
         }

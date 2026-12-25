@@ -1,5 +1,6 @@
 package com.xingheyuzhuan.shiguangschedule.ui.schedule.model
 
+import androidx.compose.runtime.Immutable
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfig
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseWithWeeks
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeSlot
@@ -15,6 +16,7 @@ import kotlinx.datetime.isoDayNumber
  * 课表展示块：封装单次或冲突课程
  * startSection/endSection：逻辑节次偏移量（0.0 代表网格最顶端：第一节课顶部 / 或者是24小时模式下的 00:00）
  */
+@Immutable
 data class MergedCourseBlock(
     val day: Int,
     val startSection: Float,
@@ -26,7 +28,9 @@ data class MergedCourseBlock(
     val clusterCourses: List<CourseWithWeeks> = emptyList()
 )
 
+@Immutable
 data class WeeklyScheduleUiState(
+    val isLoaded: Boolean = false,
     val style: ScheduleGridStyle = ScheduleGridStyle(),
     val showWeekends: Boolean = false,
     val totalWeeks: Int = 20,
