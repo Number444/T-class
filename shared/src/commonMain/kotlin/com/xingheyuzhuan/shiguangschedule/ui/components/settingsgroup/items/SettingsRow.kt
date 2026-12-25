@@ -3,8 +3,10 @@
 package com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items
 
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemShapes
@@ -37,7 +39,12 @@ fun SettingsRow(
     val inSettingsCard = LocalInMiuixSettingsCard.current
     val normalizedSummary = subtitle?.takeIf { it.isNotEmpty() }
     val endActions: (@Composable RowScope.() -> Unit)? = remember(trailing) {
-        trailing?.let { t -> { t() } }
+        trailing?.let { t ->
+            {
+                Spacer(modifier = Modifier.width(12.dp))
+                t()
+            }
+        }
     }
     val rowContent: @Composable () -> Unit = {
         BasicComponent(

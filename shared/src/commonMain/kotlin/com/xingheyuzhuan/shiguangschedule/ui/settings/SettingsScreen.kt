@@ -56,6 +56,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -209,11 +211,14 @@ fun SettingsScreen(
             if (showDatePickerModal) {
                 val datePickerState = rememberDatePickerState(
                     initialSelectedDateMillis = remember(semesterStartDate) {
-                        semesterStartDate?.let {
-                            LocalDate(it.year, it.month.number, it.day)
-                                .atStartOfDayIn(TimeZone.UTC)
-                                .toEpochMilliseconds()
+                        val targetDate = semesterStartDate ?: run {
+                            val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+                            val daysFromMonday = today.dayOfWeek.isoDayNumber - DayOfWeek.MONDAY.isoDayNumber
+                            LocalDate.fromEpochDays(today.toEpochDays() - daysFromMonday)
                         }
+                        LocalDate(targetDate.year, targetDate.month.number, targetDate.day)
+                            .atStartOfDayIn(TimeZone.UTC)
+                            .toEpochMilliseconds()
                     }
                 )
 

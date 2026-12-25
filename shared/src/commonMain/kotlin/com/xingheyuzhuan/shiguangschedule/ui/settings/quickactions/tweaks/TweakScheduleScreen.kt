@@ -26,9 +26,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsSnackbarHost
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
@@ -156,7 +156,7 @@ fun TweakScheduleScreen(
     MiuixSubPageScaffold(
         title = titleTweakSchedule,
         onBack = onBack,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SettingsSnackbarHost(snackbarHostState) },
         actions = {
             MiuixGlassTopActionButton(
                 onClick = { viewModel.moveCourses() },

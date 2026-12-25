@@ -66,12 +66,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import shiguangschedule.shared.generated.resources.Res
+import shiguangschedule.shared.generated.resources.action_go_to_settings
 import shiguangschedule.shared.generated.resources.calendar_today_24px
+import shiguangschedule.shared.generated.resources.chevron_right_24px
 import shiguangschedule.shared.generated.resources.course_position_prefix
 import shiguangschedule.shared.generated.resources.course_teacher_prefix
 import shiguangschedule.shared.generated.resources.date_format_year_month_day
 import shiguangschedule.shared.generated.resources.label_credit
 import shiguangschedule.shared.generated.resources.label_remark
+import shiguangschedule.shared.generated.resources.status_not_set
 import shiguangschedule.shared.generated.resources.status_semester_ended
 import shiguangschedule.shared.generated.resources.text_no_courses_today
 import shiguangschedule.shared.generated.resources.title_current_week
@@ -87,6 +90,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Clock
 
@@ -250,7 +254,7 @@ fun TodayContent(
         }
 
         val subTitle = when (state.status) {
-            TodayStatus.NoSemesterConfig -> stringResource(Res.string.title_semester_not_set)
+            TodayStatus.NoSemesterConfig -> stringResource(Res.string.status_not_set)
             TodayStatus.Vacation -> {
                 val days = if (state.startDate != null) {
                     state.today.daysUntil(state.startDate).toString()
@@ -271,11 +275,12 @@ fun TodayContent(
             TodayStatus.NoSemesterConfig, TodayStatus.SemesterEnded -> MaterialTheme.colorScheme.error
             TodayStatus.Vacation -> MiuixTheme.colorScheme.onSurfaceVariantSummary
         }
+        val headerStartInset = (GlassTopAppBarDefaults.HorizontalPadding - 16.dp).coerceAtLeast(0.dp)
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp),
+                .padding(start = headerStartInset, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -561,17 +566,9 @@ private fun EmptyStateView(
     ) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(22.dp))
-                .then(
-                    if (status == TodayStatus.NoSemesterConfig && onNavigateToSettings != null) {
-                        Modifier.clickable(onClick = onNavigateToSettings)
-                    } else {
-                        Modifier
-                    }
-                )
                 .padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -598,7 +595,31 @@ private fun EmptyStateView(
                 fontWeight = FontWeight.SemiBold,
                 color = MiuixTheme.colorScheme.onBackground
             )
-            if (status == TodayStatus.Vacation || status == TodayStatus.SemesterEnded) {
+            if (status == TodayStatus.NoSemesterConfig && onNavigateToSettings != null) {
+                Row(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MiuixTheme.colorScheme.primary)
+                        .clickable(onClick = onNavigateToSettings)
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.action_go_to_settings),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onPrimary
+                    )
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.chevron_right_24px),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            } else if (status == TodayStatus.Vacation || status == TodayStatus.SemesterEnded) {
                 Text(
                     text = subTitle,
                     style = MaterialTheme.typography.bodySmall,

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -207,7 +206,8 @@ fun DayHeader(
         val cornerHeight = (style.dayHeaderHeight - 6.dp).coerceAtLeast(24.dp)
         val cornerRadius = 12.dp.coerceAtMost(minOf(cornerWidth, cornerHeight) / 2)
         val headerCapsuleRadius = ((style.dayHeaderHeight - 6.dp).coerceAtLeast(20.dp)) / 2
-        val todayCircleSize = (style.dayHeaderHeight + 2.dp).coerceAtLeast(32.dp)
+        val todayPillRadius = 14.dp.coerceAtMost(headerCapsuleRadius)
+        val todayPillShape = RoundedCornerShape(todayPillRadius)
 
         Row(Modifier.fillMaxSize()) {
             // 左上角年份/周次：圆角方形（Squircle）磨砂玻璃底层遮罩，稳稳包住年份与周次
@@ -301,26 +301,11 @@ fun DayHeader(
                             if (index == todayIndex) {
                                 Box(
                                     modifier = Modifier
-                                        .requiredSize(todayCircleSize)
-                                        .then(
-                                            if (backdrop != null) {
-                                                Modifier.glassPanel(
-                                                    backdrop = backdrop,
-                                                    shape = GlassShape(todayCircleSize / 2),
-                                                    material = glassMaterial,
-                                                    stroke = glassStroke,
-                                                    shadow = GlassShadows.Regular,
-                                                    shading = false,
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(CircleShape)
-                                                    .background(todayOverlayFill)
-                                                    .border(0.75.dp, todayOverlayStroke, CircleShape)
-                                            }
-                                        )
-                                        .clip(CircleShape)
+                                        .matchParentSize()
+                                        .padding(horizontal = 4.dp, vertical = 5.dp)
+                                        .clip(todayPillShape)
                                         .background(todayOverlayFill)
+                                        .border(0.75.dp, todayOverlayStroke, todayPillShape)
                                 )
                             }
 

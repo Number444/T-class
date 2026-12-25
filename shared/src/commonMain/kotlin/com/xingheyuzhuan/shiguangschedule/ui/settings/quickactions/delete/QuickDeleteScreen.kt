@@ -28,9 +28,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import com.xingheyuzhuan.shiguangschedule.ui.settings.SettingsSnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
@@ -141,7 +141,7 @@ fun QuickDeleteScreen(
     MiuixSubPageScaffold(
         title = stringResource(Res.string.item_quick_delete),
         onBack = onBack,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SettingsSnackbarHost(snackbarHostState) },
         bottomBar = {
             if (uiState.affectedCourses.isNotEmpty()) {
                 Surface(
