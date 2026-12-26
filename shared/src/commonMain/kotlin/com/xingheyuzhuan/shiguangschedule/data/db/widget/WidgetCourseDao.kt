@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -37,4 +38,15 @@ interface WidgetCourseDao {
      */
     @Query("DELETE FROM widget_courses")
     suspend fun deleteAll()
+
+    /**
+     * 原子化全量替换 Widget 课程（避免先删后插之间的空窗期导致桌面小组件闪白/误判无课）。
+     */
+    @Transaction
+    suspend fun replaceAll(courses: List<WidgetCourse>) {
+        deleteAll()
+        if (courses.isNotEmpty()) {
+            insertAll(courses)
+        }
+    }
 }

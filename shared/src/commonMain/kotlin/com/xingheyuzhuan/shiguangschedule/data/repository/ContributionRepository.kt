@@ -1,6 +1,7 @@
 package com.xingheyuzhuan.shiguangschedule.data.repository
 
 import com.xingheyuzhuan.shiguangschedule.data.model.ContributionList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -29,6 +30,7 @@ class ContributionRepository {
             val jsonString = bytes.decodeToString()
             return@withContext json.decodeFromString<ContributionList>(jsonString)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             throw Exception("无法加载或解析贡献者数据文件", e)
         }
     }

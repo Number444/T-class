@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.Destination
 import com.xingheyuzhuan.shiguangschedule.data.model.CategoryLastSchool
@@ -118,14 +119,7 @@ fun SchoolSelectionListScreen(
     val isSyncingRepo by viewModel.isSyncingRepo.collectAsState()
     val syncStatusMessage by viewModel.syncStatusMessage.collectAsState()
 
-    val textFieldState = rememberTextFieldState(initialText = searchQuery)
     val focusManager = LocalFocusManager.current
-
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text }.collect { text ->
-            viewModel.updateSearchQuery(text.toString())
-        }
-    }
 
     val placeholderText = stringResource(Res.string.search_hint_school)
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -171,11 +165,8 @@ fun SchoolSelectionListScreen(
                         color = MiuixTheme.colorScheme.surfaceContainer
                     ) {
                         SearchBarDefaults.InputField(
-                            query = textFieldState.text.toString(),
-                            onQueryChange = { newText ->
-                                textFieldState.clearText()
-                                textFieldState.edit { append(newText) }
-                            },
+                            query = searchQuery,
+                            onQueryChange = viewModel::updateSearchQuery,
                             onSearch = { focusManager.clearFocus() },
                             expanded = false,
                             onExpandedChange = {},
@@ -184,6 +175,8 @@ fun SchoolSelectionListScreen(
                                 Text(
                                     text = placeholderText,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             colors = SearchBarDefaults.inputFieldColors(
@@ -198,8 +191,8 @@ fun SchoolSelectionListScreen(
                                 unfocusedTrailingIconColor = MiuixTheme.colorScheme.onSurfaceVariantActions,
                             ),
                             trailingIcon = {
-                                if (textFieldState.text.isNotEmpty()) {
-                                    IconButton(onClick = { textFieldState.clearText() }) {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.updateSearchQuery("") }) {
                                         Icon(
                                             imageVector = vectorResource(Res.drawable.close_24px),
                                             contentDescription = stringResource(Res.string.a11y_clear_search)
@@ -294,13 +287,14 @@ private fun SchoolContent(
     when {
         isLoading -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = MiuixTheme.colorScheme.primary)
             }
         }
         filteredSchools.isEmpty() -> {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .imePadding()
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -319,7 +313,13 @@ private fun SchoolContent(
                             onClick = onOpenAiImport,
                             role = GlassDialogButtonRole.Primary,
                         ) {
-                            MiuixText(text = "改用 AI 识图导入", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            MiuixText(
+                                text = "改用 AI 识图导入",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 } else {
@@ -349,7 +349,11 @@ private fun SchoolContent(
                                 textAlign = TextAlign.Center,
                             )
                             if (isSyncingRepo) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = MiuixTheme.colorScheme.primary,
+                                    trackColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                )
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             GlassDialogButton(
@@ -362,6 +366,8 @@ private fun SchoolContent(
                                     text = if (isSyncingRepo) "同步中..." else "一键同步教务库",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Row(
@@ -373,14 +379,26 @@ private fun SchoolContent(
                                     role = GlassDialogButtonRole.Normal,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    MiuixText(text = "切换仓库源", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    MiuixText(
+                                        text = "切换仓库源",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                                 GlassDialogButton(
                                     onClick = onOpenAiImport,
                                     role = GlassDialogButtonRole.Normal,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    MiuixText(text = "AI 识图导入", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    MiuixText(
+                                        text = "AI 识图导入",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
@@ -391,6 +409,7 @@ private fun SchoolContent(
         else -> {
             SchoolIndexedList(
                 schools = filteredSchools,
+                scrollResetKey = selectedCategory to searchQuery,
                 recentRecord = recentRecord?.takeIf { !it.isEmpty },
                 onClearHistory = { onClearHistory(selectedCategory) },
                 onSchoolSelected = { onSchoolSelected(it, selectedCategory) }
@@ -403,6 +422,7 @@ private fun SchoolContent(
 @Composable
 private fun SchoolIndexedList(
     schools: List<School>,
+    scrollResetKey: Any?,
     recentRecord: CategoryLastSchool?,
     onClearHistory: () -> Unit,
     onSchoolSelected: (School) -> Unit
@@ -429,7 +449,7 @@ private fun SchoolIndexedList(
         map
     }
 
-    LaunchedEffect(schools) { lazyListState.scrollToItem(0) }
+    LaunchedEffect(scrollResetKey) { lazyListState.scrollToItem(0) }
 
     val recentLeading: (@Composable () -> Unit)? = if (recentRecord != null) {
         {

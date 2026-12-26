@@ -212,14 +212,18 @@ private suspend fun realUpdateAllWidgets(context: Context) {
 
         // 4. 统一分发更新（仅更新存在实例的规格）
         for ((providerClass, renderFunc, ids) in activeTargets) {
-            try {
-                for (appWidgetId in ids) {
+            var successCount = 0
+            for (appWidgetId in ids) {
+                try {
                     val remoteViews = renderFunc(context, snapshot, appWidgetId)
                     appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
+                    successCount++
+                } catch (e: Exception) {
+                    Log.e("WidgetUpdateHelper", "规格 ${providerClass.simpleName} 实例 $appWidgetId 渲染失败", e)
                 }
-                Log.d("WidgetUpdateHelper", "成功刷新规格 ${providerClass.simpleName} (${ids.size} 个实例)")
-            } catch (e: Exception) {
-                Log.e("WidgetUpdateHelper", "规格 ${providerClass.simpleName} 渲染失败", e)
+            }
+            if (successCount > 0) {
+                Log.d("WidgetUpdateHelper", "成功刷新规格 ${providerClass.simpleName} ($successCount/${ids.size} 个实例)")
             }
         }
 

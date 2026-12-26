@@ -216,13 +216,13 @@ fun SingleScheduleEditScreen(
                         slots = sortedAndNumberedSlots
                     )
                 },
-                enabled = isNameValid,
+                enabled = isNameValid && !uiState.isSaving,
                 modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.save_24px),
                     contentDescription = a11ySaveAllSettings,
-                    tint = if (isNameValid) MiuixTheme.colorScheme.onBackground
+                    tint = if (isNameValid && !uiState.isSaving) MiuixTheme.colorScheme.onBackground
                     else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 )
             }

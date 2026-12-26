@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xingheyuzhuan.shiguangschedule.ui.components.CourseTablePickerDialog
@@ -84,6 +86,7 @@ fun AiCourseImportScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -137,6 +140,8 @@ fun AiCourseImportScreen(
                                     text = "一键复制提示词",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
@@ -149,6 +154,8 @@ fun AiCourseImportScreen(
                                     text = if (showPromptDetail) "收起原文" else "查看提示词",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -217,7 +224,13 @@ fun AiCourseImportScreen(
                                 role = GlassDialogButtonRole.Normal,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                MiuixText(text = "粘贴并解析", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                MiuixText(
+                                    text = "粘贴并解析",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
 
                             GlassDialogButton(
@@ -226,7 +239,13 @@ fun AiCourseImportScreen(
                                 role = GlassDialogButtonRole.Primary,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                MiuixText(text = "解析预览", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                MiuixText(
+                                    text = "解析预览",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
 
@@ -375,7 +394,13 @@ fun AiCourseImportScreen(
                                     role = GlassDialogButtonRole.Normal,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    MiuixText(text = "覆盖已有课表", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    MiuixText(
+                                        text = "覆盖已有课表",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
 
                                 GlassDialogButton(
@@ -387,7 +412,13 @@ fun AiCourseImportScreen(
                                     role = GlassDialogButtonRole.Primary,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    MiuixText(text = "新建课表导入", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    MiuixText(
+                                        text = "新建课表导入",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }

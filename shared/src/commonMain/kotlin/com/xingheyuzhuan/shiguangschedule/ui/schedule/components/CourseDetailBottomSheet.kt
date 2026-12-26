@@ -116,7 +116,7 @@ fun CourseDetailBottomSheet(
             val course = wrapper.course
             val dayStr = weekDaysFullNames.getOrNull(course.day - 1) ?: ""
             val timeStr = if (course.isCustomTime) {
-                "${course.customStartTime} - ${course.customEndTime}"
+                "${course.customStartTime ?: "--:--"} - ${course.customEndTime ?: "--:--"}"
             } else {
                 "${course.startSection ?: 0}-${course.endSection ?: 0} $sectionSuffix"
             }

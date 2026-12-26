@@ -86,7 +86,7 @@ class SettingsViewModel(
      */
     fun onShowNonCurrentWeekChanged(show: Boolean) {
         viewModelScope.launch {
-            val currentSettings = uiState.value.appSettings
+            val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val updatedSettings = currentSettings.copy(showNonCurrentWeekCourses = show)
             appSettingsRepository.insertOrUpdateAppSettings(updatedSettings)
         }
@@ -161,7 +161,7 @@ class SettingsViewModel(
      */
     fun onStartScreenChanged(newScreen: StartScreen) {
         viewModelScope.launch {
-            val currentSettings = uiState.value.appSettings
+            val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val updatedSettings = currentSettings.copy(startScreen = newScreen)
             appSettingsRepository.insertOrUpdateAppSettings(updatedSettings)
         }
@@ -172,7 +172,7 @@ class SettingsViewModel(
      */
     fun onThemeModeChanged(newMode: AppThemeMode) {
         viewModelScope.launch {
-            val currentSettings = uiState.value.appSettings
+            val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val updatedSettings = currentSettings.copy(themeMode = newMode)
             appSettingsRepository.insertOrUpdateAppSettings(updatedSettings)
         }
@@ -183,7 +183,7 @@ class SettingsViewModel(
      */
     fun onUseDynamicColorChanged(enabled: Boolean) {
         viewModelScope.launch {
-            val currentSettings = uiState.value.appSettings
+            val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val updatedSettings = currentSettings.copy(useDynamicColor = enabled)
             appSettingsRepository.insertOrUpdateAppSettings(updatedSettings)
         }
@@ -194,7 +194,7 @@ class SettingsViewModel(
      */
     fun onCustomLightPrimaryChanged(color: Color? = null) {
         viewModelScope.launch {
-            val currentSettings = uiState.value.appSettings
+            val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val defaultSettings = AppSettingsModel()
             val newColorArgb = color?.toArgb()?.toLong()
                 ?: defaultSettings.customPrimaryColor.light
@@ -211,7 +211,7 @@ class SettingsViewModel(
      */
     fun onCustomDarkPrimaryChanged(color: Color? = null) {
         viewModelScope.launch {
-            val currentSettings = uiState.value.appSettings
+            val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val defaultSettings = AppSettingsModel()
             val newColorArgb = color?.toArgb()?.toLong()
                 ?: defaultSettings.customPrimaryColor.dark
@@ -228,7 +228,7 @@ class SettingsViewModel(
      */
     fun onDeveloperModeChanged(enabled: Boolean) {
         viewModelScope.launch {
-            val currentSettings = uiState.value.appSettings
+            val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val updatedSettings = currentSettings.copy(developerModeEnabled = enabled)
             appSettingsRepository.insertOrUpdateAppSettings(updatedSettings)
         }

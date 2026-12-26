@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSerializable
@@ -113,8 +114,8 @@ fun AppNavigation(startDestination: Destination) {
             restore = { mutableStateOf(topLevelRoutes[it.coerceIn(topLevelRoutes.indices)]) }
         )
     ) { mutableStateOf(startTopLevel) }
-    // 跨重组保持稳定，使导航回调引用稳定
-    val navigationState = remember(startTopLevel, backStack) {
+    // 跨重组保持稳定，使导航回调引用稳定（不随运行期设置变更而重建导航状态）
+    val navigationState = remember(backStack) {
         NavigationState(startTopLevel, currentTopLevelState, backStack)
     }
     val navigator = remember(navigationState) { Navigator(navigationState) }
@@ -178,39 +179,42 @@ fun AppNavigation(startDestination: Destination) {
         currentTopLevel = navigationState.currentTopLevel,
         onTabSelected = onNavigate,
     ) { _ ->
-        val entryProvider = entryProvider<Destination>(
-            fallback = { key ->
-                NavEntry(key) {
-                    if (key is Destination.AndroidDestination ||
-                        key is Destination.IosDestination ||
-                        key is Destination.DesktopDestination
-                    ) {
-                        // 平台专属页面但当前平台未实现 → 自动弹回
-                        LaunchedEffect(key) { onBack() }
-                    } else {
-                        // 通用页面漏注册 → 暴露问题
-                        Text("未知页面: $key")
+        val isCompactState by rememberUpdatedState(isCompact)
+        val entryProvider = remember(navigationState, topLevelRoutes, onNavigate, onBack) {
+            entryProvider<Destination>(
+                fallback = { key ->
+                    NavEntry(key) {
+                        if (key is Destination.AndroidDestination ||
+                            key is Destination.IosDestination ||
+                            key is Destination.DesktopDestination
+                        ) {
+                            // 平台专属页面但当前平台未实现 → 自动弹回
+                            LaunchedEffect(key) { onBack() }
+                        } else {
+                            // 通用页面漏注册 → 暴露问题
+                            Text("未知页面: $key")
+                        }
                     }
                 }
-            }
-        ) {
-            entry<Destination.MainHome> {
-                MainHomePager(
-                    topLevelRoutes = topLevelRoutes,
-                    currentTopLevel = navigationState.currentTopLevel,
-                    isCompact = isCompact,
+            ) {
+                entry<Destination.MainHome> {
+                    MainHomePager(
+                        topLevelRoutes = topLevelRoutes,
+                        currentTopLevel = navigationState.currentTopLevel,
+                        isCompact = isCompactState,
+                        onNavigate = onNavigate,
+                        onBack = onBack,
+                    )
+                }
+                commonEntryBuilder(
                     onNavigate = onNavigate,
                     onBack = onBack,
                 )
+                platformEntryBuilder(
+                    onNavigate = onNavigate,
+                    onBack = onBack
+                )
             }
-            commonEntryBuilder(
-                onNavigate = onNavigate,
-                onBack = onBack,
-            )
-            platformEntryBuilder(
-                onNavigate = onNavigate,
-                onBack = onBack
-            )
         }
 
         NavDisplay(
@@ -243,7 +247,7 @@ private fun MainHomePager(
     )
 
     LaunchedEffect(targetPage, isCompact) {
-        if (pagerState.currentPage != targetPage) {
+        if (pagerState.currentPage != targetPage || pagerState.currentPageOffsetFraction != 0f) {
             if (isCompact) {
                 pagerState.animateScrollToPage(
                     page = targetPage,
@@ -268,6 +272,7 @@ private fun MainHomePager(
             Destination.TodaySchedule -> TodayScheduleScreen(
                 onNavigate = onNavigate,
                 onBack = onBack,
+                isActiveTab = currentTopLevel == Destination.TodaySchedule,
             )
             Destination.CourseSchedule -> WeeklyScheduleScreen(
                 onNavigate = onNavigate,

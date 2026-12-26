@@ -90,7 +90,7 @@ object DoubleDaysNativeRenderer {
         val todayActiveCourses = allCourses.filter { (it.date == today.toString() || it.date.isBlank()) && !it.is_skipped }
         val remainingToday = todayActiveCourses.filter {
             SoftGlassWidgetStyleHelper.isCourseNotEnded(it.end_time, now)
-        }.sortedBy { it.start_time }
+        }.sortedBy { SoftGlassWidgetStyleHelper.parseTimeMinutesOrMax(it.start_time) }
 
         val todayEmptyText = if (todayActiveCourses.isEmpty()) {
             context.getString(R.string.text_no_courses_today)
@@ -125,7 +125,7 @@ object DoubleDaysNativeRenderer {
         // 渲染右侧：明日课程
         val effectiveTomorrow = allCourses
             .filter { it.date == tomorrow.toString() && !it.is_skipped }
-            .sortedBy { it.start_time }
+            .sortedBy { SoftGlassWidgetStyleHelper.parseTimeMinutesOrMax(it.start_time) }
 
         renderColumn(
             context = context,

@@ -38,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import com.xingheyuzhuan.shiguangschedule.Destination
 import com.xingheyuzhuan.shiguangschedule.data.di.TargetPlatform
 import com.xingheyuzhuan.shiguangschedule.data.di.isPlatformSupported
@@ -72,9 +74,10 @@ fun AdapterSelectionScreen(
     resourceFolder: String,
     viewModel: SchoolSelectionViewModel = koinViewModel()
 ) {
-    // 异步加载状态
     var adapters by remember { mutableStateOf<List<Adapter>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
 
     // 从传入的 number 计算当前的 AdapterCategory
     val currentCategory = remember(categoryNumber) {
@@ -92,13 +95,16 @@ fun AdapterSelectionScreen(
     }
 
     // 数据加载逻辑
-    LaunchedEffect(schoolId, currentCategory) {
+    LaunchedEffect(schoolId, currentCategory, reloadKey) {
         isLoading = true
+        loadError = null
         try {
             viewModel.updateSelectedCategory(currentCategory)
             adapters = viewModel.getAdaptersForSchoolAndCategory(schoolId)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
             adapters = emptyList()
+            loadError = e.message ?: "加载失败"
         } finally {
             isLoading = false
         }
@@ -121,6 +127,31 @@ fun AdapterSelectionScreen(
                         modifier = Modifier.align(Alignment.Center),
                         color = MiuixTheme.colorScheme.primary,
                     )
+                }
+                loadError != null -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = loadError.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = "点击重试",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { reloadKey++ }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
                 }
                 adapters.isEmpty() -> {
                     Text(
@@ -208,6 +239,8 @@ fun AdapterCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -217,6 +250,8 @@ fun AdapterCard(
                     text = adapter.description.ifBlank { stringResource(Res.string.text_no_detailed_description) },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
@@ -234,7 +269,9 @@ fun AdapterCard(
                             adapter.maintainer.ifBlank { stringResource(Res.string.label_contributor_unknown) }
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

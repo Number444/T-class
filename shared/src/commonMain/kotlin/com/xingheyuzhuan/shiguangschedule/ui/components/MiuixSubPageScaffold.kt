@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -126,7 +127,6 @@ fun MiuixGlassTopActionButton(
         Box(
             modifier = modifier
                 .size(40.dp)
-                .alpha(if (enabled) 1f else 0.38f)
                 .glassPanel(
                     backdrop = backdrop,
                     shape = TopActionGlassShape,
@@ -136,18 +136,23 @@ fun MiuixGlassTopActionButton(
                     shading = false,
                 )
                 .clip(CircleShape)
-                .clickable(enabled = enabled, onClick = onClick),
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onBackground) {
-                content()
+            Box(
+                modifier = Modifier.alpha(if (enabled) 1f else 0.38f),
+                contentAlignment = Alignment.Center,
+            ) {
+                CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onBackground) {
+                    content()
+                }
             }
         }
     } else {
         IconButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier,
+            modifier = modifier.size(40.dp),
             content = content,
         )
     }

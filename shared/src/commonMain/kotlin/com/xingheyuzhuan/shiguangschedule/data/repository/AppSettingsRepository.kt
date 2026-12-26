@@ -7,7 +7,9 @@ import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfig
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfigDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableDao
 import com.xingheyuzhuan.shiguangschedule.data.model.AppSettingsModel
+import com.xingheyuzhuan.shiguangschedule.data.model.Holiday
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.ScheduleGridStyleProto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -27,6 +29,7 @@ import okio.Path
 import okio.Path.Companion.toPath
 import org.koin.core.annotation.Named
 import org.koin.core.annotation.Single
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
 /**
@@ -76,11 +79,15 @@ class AppSettingsRepository(
         AppSettingsModel.fromPreferences(prefs, dbFirstTableId)
     }
 
+    @Volatile
+    private var wallpaperMigrationChecked = false
+
     /**
      * 检查并执行旧版壁纸路径的“消费式迁移”
      * 只有当旧 styleDataStore 中有路径，且新架构未设置时才会触发，迁移后立即清空旧路径。
      */
     private suspend fun checkAndMigrateIfNeeded() {
+        if (wallpaperMigrationChecked) return
         try {
             val styleProto = styleDataStore.data.first()
             val oldPath = styleProto.background_image_path
@@ -102,7 +109,9 @@ class AppSettingsRepository(
                     currentProto.copy(background_image_path = "")
                 }
             }
+            wallpaperMigrationChecked = true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             e.printStackTrace()
         }
     }
@@ -135,6 +144,7 @@ class AppSettingsRepository(
                 return absolutePath.toString()
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             e.printStackTrace()
         }
 
@@ -215,10 +225,12 @@ class AppSettingsRepository(
                         prefs[AppSettingsModel.KEY_CURRENT_COURSE_TABLE_ID] = strValue
                     }
                     AppSettingsModel.KEY_REMIND_BEFORE_MINUTES -> {
-                        strValue.toIntOrNull()?.let { prefs[AppSettingsModel.KEY_REMIND_BEFORE_MINUTES] = it }
+                        strValue.toIntOrNull()?.takeIf { it >= 0 }?.let { prefs[AppSettingsModel.KEY_REMIND_BEFORE_MINUTES] = it }
                     }
                     AppSettingsModel.KEY_HOLIDAYS_JSON -> {
-                        prefs[AppSettingsModel.KEY_HOLIDAYS_JSON] = strValue
+                        if (runCatching { Json.decodeFromString<List<Holiday>>(strValue) }.isSuccess) {
+                            prefs[AppSettingsModel.KEY_HOLIDAYS_JSON] = strValue
+                        }
                     }
                     AppSettingsModel.KEY_SHOW_NON_CURRENT_WEEK_COURSES -> {
                         strValue.toBooleanStrictOrNull()?.let { prefs[AppSettingsModel.KEY_SHOW_NON_CURRENT_WEEK_COURSES] = it }
@@ -278,7 +290,8 @@ class AppSettingsRepository(
     ): Int? {
         if (startDateStr.isNullOrEmpty()) return null
         return try {
-            val targetFirstDayOfWeek = DayOfWeek(firstDayOfWeekInt)
+            val safeFirstDay = firstDayOfWeekInt.takeIf { it in 1..7 } ?: DayOfWeek.MONDAY.isoDayNumber
+            val targetFirstDayOfWeek = DayOfWeek(safeFirstDay)
             val parsedStartDate = LocalDate.parse(startDateStr, DATE_FORMATTER)
 
             val alignedStartDate = getPreviousOrSameDayOfWeek(parsedStartDate, targetFirstDayOfWeek)
@@ -338,7 +351,8 @@ class AppSettingsRepository(
      */
     private fun calculateSemesterStartDate(week: Int, firstDayOfWeekInt: Int): String {
         val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val firstDayOfWeek = DayOfWeek(firstDayOfWeekInt)
+        val safeFirstDay = firstDayOfWeekInt.takeIf { it in 1..7 } ?: DayOfWeek.MONDAY.isoDayNumber
+        val firstDayOfWeek = DayOfWeek(safeFirstDay)
         val startOfThisWeek = getPreviousOrSameDayOfWeek(today, firstDayOfWeek)
         val daysToSubtract = (week - 1) * 7
         val semesterStartDate = LocalDate.fromEpochDays(startOfThisWeek.toEpochDays() - daysToSubtract)

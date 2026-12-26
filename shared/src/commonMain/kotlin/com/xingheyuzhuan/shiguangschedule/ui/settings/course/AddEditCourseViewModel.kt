@@ -11,6 +11,7 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.StyleSettingsRepositor
 import com.xingheyuzhuan.shiguangschedule.data.repository.TimeScheduleRepository
 import com.xingheyuzhuan.shiguangschedule.navigation.AddEditCourseChannel
 import com.xingheyuzhuan.shiguangschedule.navigation.PresetCourseData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,7 +159,7 @@ class AddEditCourseViewModel(
                                     customStartTime = cw.course.customStartTime.orEmpty(),
                                     customEndTime = cw.course.customEndTime.orEmpty(),
                                     weeks = cw.weeks.map { it.weekNumber }.toSet(),
-                                    colorIndex = cw.course.colorInt.coerceIn(0, currentColorMaps.size - 1)
+                                    colorIndex = if (currentColorMaps.isEmpty()) 0 else cw.course.colorInt.coerceIn(0, currentColorMaps.lastIndex)
                                 )
                             }.sortedWith(schemeComparator())
                         }
@@ -279,48 +280,67 @@ class AddEditCourseViewModel(
     }
 
     fun onSave() {
+        val state = _uiState.value
+        if (!state.isDataLoaded || state.isSaving) return
+        val trimmedName = state.name.trim()
+        if (trimmedName.isEmpty()) return
+
         viewModelScope.launch {
-            val state = uiState.value
-            val trimmedName = state.name.trim()
-            if (trimmedName.isEmpty()) return@launch
+            _uiState.update { it.copy(isSaving = true) }
+            try {
+                val tableId = state.currentCourseTableId.orEmpty()
+                val currentSchemeDbIds = state.schemes.mapNotNull { it.dbId }.toSet()
 
-            val tableId = state.currentCourseTableId.orEmpty()
-            val currentSchemeDbIds = state.schemes.mapNotNull { it.dbId }.toSet()
+                (originalDbIds - currentSchemeDbIds).forEach { idToRemove ->
+                    courseTableRepository.deleteCourse(createEmptyCourseForDelete(idToRemove, tableId))
+                }
 
-            (originalDbIds - currentSchemeDbIds).forEach { idToRemove ->
-                courseTableRepository.deleteCourse(createEmptyCourseForDelete(idToRemove, tableId))
+                state.schemes.forEach { scheme ->
+                    val course = Course(
+                        id = scheme.dbId ?: Uuid.random().toString(),
+                        courseTableId = tableId,
+                        name = trimmedName,
+                        teacher = scheme.teacher.trim(),
+                        position = scheme.position.trim(),
+                        credit = scheme.credit.toFloatOrNull(),
+                        remark = scheme.remark.trim(),
+                        day = scheme.day,
+                        startSection = if (scheme.isCustomTime) null else scheme.startSection,
+                        endSection = if (scheme.isCustomTime) null else scheme.endSection,
+                        isCustomTime = scheme.isCustomTime,
+                        customStartTime = if (scheme.isCustomTime) scheme.customStartTime else null,
+                        customEndTime = if (scheme.isCustomTime) scheme.customEndTime else null,
+                        colorInt = scheme.colorIndex
+                    )
+                    courseTableRepository.upsertCourse(course, scheme.weeks.toList())
+                }
+                _uiEvent.send(UiEvent.SaveSuccess)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                e.printStackTrace()
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
             }
-
-            state.schemes.forEach { scheme ->
-                val course = Course(
-                    id = scheme.dbId ?: Uuid.random().toString(),
-                    courseTableId = tableId,
-                    name = trimmedName,
-                    teacher = scheme.teacher.trim(),
-                    position = scheme.position.trim(),
-                    credit = scheme.credit.toFloatOrNull(),
-                    remark = scheme.remark.trim(),
-                    day = scheme.day,
-                    startSection = if (scheme.isCustomTime) null else scheme.startSection,
-                    endSection = if (scheme.isCustomTime) null else scheme.endSection,
-                    isCustomTime = scheme.isCustomTime,
-                    customStartTime = if (scheme.isCustomTime) scheme.customStartTime else null,
-                    customEndTime = if (scheme.isCustomTime) scheme.customEndTime else null,
-                    colorInt = scheme.colorIndex
-                )
-                courseTableRepository.upsertCourse(course, scheme.weeks.toList())
-            }
-            _uiEvent.send(UiEvent.SaveSuccess)
         }
     }
 
     fun onDelete() {
+        val state = _uiState.value
+        if (!state.isDataLoaded || state.isSaving) return
         viewModelScope.launch {
-            val tableId = uiState.value.currentCourseTableId.orEmpty()
-            originalDbIds.forEach { id ->
-                courseTableRepository.deleteCourse(createEmptyCourseForDelete(id, tableId))
+            _uiState.update { it.copy(isSaving = true) }
+            try {
+                val tableId = state.currentCourseTableId.orEmpty()
+                originalDbIds.forEach { id ->
+                    courseTableRepository.deleteCourse(createEmptyCourseForDelete(id, tableId))
+                }
+                _uiEvent.send(UiEvent.DeleteSuccess)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                e.printStackTrace()
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
             }
-            _uiEvent.send(UiEvent.DeleteSuccess)
         }
     }
 
@@ -360,6 +380,7 @@ sealed interface UiEvent {
 data class AddEditCourseUiState(
     val isEditing: Boolean = false,
     val isDataLoaded: Boolean = false,
+    val isSaving: Boolean = false,
     val name: String = "",
     val schemes: List<CourseScheme> = emptyList(),
     val timeSlots: List<TimeSlot> = emptyList(),

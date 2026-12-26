@@ -199,7 +199,8 @@ data class AppSettingsModel(
             }
 
             return AppSettingsModel(
-                currentCourseTableId = prefs[KEY_CURRENT_COURSE_TABLE_ID] ?: fallbackTableId.ifEmpty { d.currentCourseTableId },
+                currentCourseTableId = prefs[KEY_CURRENT_COURSE_TABLE_ID]?.takeIf { it.isNotEmpty() }
+                    ?: fallbackTableId.ifEmpty { d.currentCourseTableId },
                 reminderEnabled = prefs[KEY_REMINDER_ENABLED] ?: d.reminderEnabled,
                 remindBeforeMinutes = prefs[KEY_REMIND_BEFORE_MINUTES] ?: d.remindBeforeMinutes,
                 holidays = parsedHolidays,

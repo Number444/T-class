@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeTable
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeTableComboRule
 import com.xingheyuzhuan.shiguangschedule.ui.components.ToastManager
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -141,13 +142,13 @@ fun ComboScheduleEditScreen(
         actions = {
             MiuixGlassTopActionButton(
                 onClick = { viewModel.save() },
-                enabled = !hasOverlapError && isNameValid,
+                enabled = !hasOverlapError && isNameValid && !uiState.isSaving,
                 modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.save_24px),
                     contentDescription = stringResource(Res.string.a11y_save),
-                    tint = if (!hasOverlapError && isNameValid) MiuixTheme.colorScheme.onBackground
+                    tint = if (!hasOverlapError && isNameValid && !uiState.isSaving) MiuixTheme.colorScheme.onBackground
                     else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 )
             }
@@ -493,17 +494,19 @@ private fun RuleEditCard(
 /**
  * 检查单个规则与其他规则是否存在日期交叉
  */
-private fun checkSingleRuleOverlap(
+internal fun checkSingleRuleOverlap(
     currentIndex: Int,
     currentRule: TimeTableComboRule,
     allRules: List<TimeTableComboRule>
 ): Boolean {
     if (currentRule.startDate.blankOrInvalid() || currentRule.endDate.blankOrInvalid()) return false
+    if (currentRule.startDate > currentRule.endDate) return false
 
     for (i in allRules.indices) {
         if (i == currentIndex) continue
         val otherRule = allRules[i]
         if (otherRule.startDate.blankOrInvalid() || otherRule.endDate.blankOrInvalid()) continue
+        if (otherRule.startDate > otherRule.endDate) continue
 
         val maxStart = if (currentRule.startDate >= otherRule.startDate) currentRule.startDate else otherRule.startDate
         val minEnd = if (currentRule.endDate <= otherRule.endDate) currentRule.endDate else otherRule.endDate
@@ -518,7 +521,7 @@ private fun checkSingleRuleOverlap(
 /**
  * 检查当前所有规则中是否存在任意重叠
  */
-private fun checkHasAnyOverlap(rules: List<TimeTableComboRule>): Boolean {
+internal fun checkHasAnyOverlap(rules: List<TimeTableComboRule>): Boolean {
     for (i in rules.indices) {
         if (checkSingleRuleOverlap(i, rules[i], rules)) {
             return true
@@ -527,7 +530,10 @@ private fun checkHasAnyOverlap(rules: List<TimeTableComboRule>): Boolean {
     return false
 }
 
-private fun String.blankOrInvalid(): Boolean = this.isBlank() || this.length < 10
+internal fun String.blankOrInvalid(): Boolean {
+    if (isBlank() || length != 10) return true
+    return runCatching { LocalDate.parse(this) }.isFailure
+}
 
 private fun formatMillisToDateStr(millis: Long): String {
     val instant = Instant.fromEpochMilliseconds(millis)

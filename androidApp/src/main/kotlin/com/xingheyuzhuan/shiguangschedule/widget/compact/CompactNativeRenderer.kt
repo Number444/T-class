@@ -82,11 +82,11 @@ object CompactNativeRenderer {
         val todayCourses = allCourses.filter { (it.date == todayStr || it.date.isBlank()) && !it.is_skipped }
         val todayRemaining = todayCourses.filter {
             SoftGlassWidgetStyleHelper.isCourseNotEnded(it.end_time, now)
-        }.sortedBy { it.start_time }
+        }.sortedBy { SoftGlassWidgetStyleHelper.parseTimeMinutesOrMax(it.start_time) }
 
         val tomorrowCourses = allCourses
             .filter { it.date == tomorrowStr && !it.is_skipped }
-            .sortedBy { it.start_time }
+            .sortedBy { SoftGlassWidgetStyleHelper.parseTimeMinutesOrMax(it.start_time) }
 
         // 决定渲染路径与目标显示日期
         val displayDate: LocalDate

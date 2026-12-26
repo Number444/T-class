@@ -271,13 +271,11 @@ fun ScheduleGrid(
                                                     },
                                                     onDragEnd = {
                                                         val intent = state.activeMoveIntent
-                                                        if (intent != null && state.gridWidthPx > 0f) {
+                                                        if (intent != null && state.gridWidthPx > 0f && displayDaysCount > 0 && sectionHeightPx > 0f) {
                                                             val cellWidth = state.gridWidthPx / displayDaysCount
-
-                                                            val initialX = item.columnIndex * cellWidth + (item.subColumnIndex * (cellWidth / item.subColumnCount))
-
+                                                            val initialX = item.columnIndex * cellWidth
                                                             val currentAbsoluteX = initialX + state.bodyDragOffsetX
-                                                            val blockWidth = cellWidth / item.subColumnCount
+                                                            val blockWidth = cellWidth
 
                                                             val strictThresholdPx = with(density) { (-6.18).dp.toPx() }
 
@@ -294,15 +292,28 @@ fun ScheduleGrid(
                                                                 val targetDay = mapDisplayIndexToDay(targetDisplayIdx, viewState.firstDayOfWeek)
                                                                 var targetStart = intent.initialStartSection + (state.bodyDragOffsetY / sectionHeightPx)
                                                                 targetStart = if (is24HourMode) (targetStart / 0.25f).roundToInt() * 0.25f else targetStart.roundToInt().toFloat()
-                                                                targetStart = targetStart.coerceIn(0f, maxGridSections - intent.duration)
+                                                                targetStart = targetStart.coerceIn(0f, (maxGridSections - intent.duration).coerceAtLeast(0f))
                                                                 val targetEnd = targetStart + intent.duration
 
-                                                                val targetX = targetDisplayIdx * cellWidth
-                                                                state.bodyDragOffsetX = targetX - initialX
-                                                                state.bodyDragOffsetY = (targetStart - intent.initialStartSection) * sectionHeightPx
+                                                                val isNoChange = targetDay == intent.parentBlock.day &&
+                                                                    targetStart == intent.initialStartSection &&
+                                                                    targetEnd == intent.initialStartSection + intent.duration
 
-                                                                currentActions.onCourseMovedWithinGrid(intent.parentBlock, targetDay, targetStart, targetEnd)
+                                                                if (isNoChange) {
+                                                                    state.activeMoveIntent = null
+                                                                    state.bodyDragOffsetX = 0f
+                                                                    state.bodyDragOffsetY = 0f
+                                                                } else {
+                                                                    val targetX = targetDisplayIdx * cellWidth
+                                                                    state.bodyDragOffsetX = targetX - initialX
+                                                                    state.bodyDragOffsetY = (targetStart - intent.initialStartSection) * sectionHeightPx
+                                                                    currentActions.onCourseMovedWithinGrid(intent.parentBlock, targetDay, targetStart, targetEnd)
+                                                                }
                                                             }
+                                                        } else {
+                                                            state.activeMoveIntent = null
+                                                            state.bodyDragOffsetX = 0f
+                                                            state.bodyDragOffsetY = 0f
                                                         }
                                                     },
                                                     onDragCancel = {
@@ -336,62 +347,71 @@ fun ScheduleGrid(
                                             }
                                         },
                                         onDragging = { deltaY ->
+                                            if (sectionHeightPx <= 0f) return@CourseEditHandles
                                             if (state.isTopHandleDragging) {
                                                 val minGap = if (is24HourMode) 0.25f else 1f
-                                                val maxAllowedDragY = ((item.endSection - item.startSection) - minGap) * sectionHeightPx
+                                                val minAllowedDragUpY = -item.startSection * sectionHeightPx
+                                                val maxAllowedDragY = (((item.endSection - item.startSection) - minGap) * sectionHeightPx)
+                                                    .coerceAtLeast(minAllowedDragUpY)
 
-                                                val tentativeOffsetY = state.topHandleDragOffsetY + deltaY
-                                                if (is24HourMode) {
-                                                    val proposedStart = item.startSection + (tentativeOffsetY / sectionHeightPx)
-                                                    state.topHandleDragOffsetY = if (proposedStart > item.endSection - minGap) {
-                                                        maxAllowedDragY
-                                                    } else {
-                                                        tentativeOffsetY
-                                                    }
-                                                } else {
-                                                    state.topHandleDragOffsetY = tentativeOffsetY.coerceAtMost(maxAllowedDragY)
-                                                }
+                                                val tentativeOffsetY = (state.topHandleDragOffsetY + deltaY)
+                                                    .coerceIn(minAllowedDragUpY, maxAllowedDragY)
+                                                state.topHandleDragOffsetY = tentativeOffsetY
                                             } else if (state.isBottomHandleDragging) {
                                                 val minGap = if (is24HourMode) 0.25f else 1f
-                                                val maxAllowedDragUpY = -(((item.endSection - item.startSection) - minGap) * sectionHeightPx)
+                                                val maxAllowedDragDownY = (maxGridSections - item.endSection) * sectionHeightPx
+                                                val maxAllowedDragUpY = (-(((item.endSection - item.startSection) - minGap) * sectionHeightPx))
+                                                    .coerceAtMost(maxAllowedDragDownY)
 
-                                                val tentativeOffsetY = state.bottomHandleDragOffsetY + deltaY
-                                                if (is24HourMode) {
-                                                    val proposedEnd = item.endSection + (tentativeOffsetY / sectionHeightPx)
-                                                    state.bottomHandleDragOffsetY = if (proposedEnd < item.startSection + minGap) {
-                                                        maxAllowedDragUpY
-                                                    } else {
-                                                        tentativeOffsetY
-                                                    }
-                                                } else {
-                                                    state.bottomHandleDragOffsetY = tentativeOffsetY.coerceAtLeast(maxAllowedDragUpY)
-                                                }
+                                                val tentativeOffsetY = (state.bottomHandleDragOffsetY + deltaY)
+                                                    .coerceIn(maxAllowedDragUpY, maxAllowedDragDownY)
+                                                state.bottomHandleDragOffsetY = tentativeOffsetY
                                             }
                                         },
                                         onDragEnd = {
                                             val currentItem = state.expandedItem
-                                            if (currentItem != null) {
+                                            val wasTop = state.isTopHandleDragging
+                                            val wasBottom = state.isBottomHandleDragging
+                                            state.isTopHandleDragging = false
+                                            state.isBottomHandleDragging = false
+
+                                            if (currentItem != null && sectionHeightPx > 0f) {
                                                 val minGap = if (is24HourMode) 0.25f else 1f
                                                 var finalStart = currentItem.startSection
                                                 var finalEnd = currentItem.endSection
 
-                                                if (state.isTopHandleDragging) {
+                                                if (wasTop) {
                                                     val deltaSection = state.topHandleDragOffsetY / sectionHeightPx
                                                     var proposedStart = currentItem.startSection + deltaSection
                                                     proposedStart = if (is24HourMode) (proposedStart / 0.25f).roundToInt() * 0.25f else proposedStart.roundToInt().toFloat()
-                                                    finalStart = proposedStart.coerceIn(0f, finalEnd - minGap)
-                                                    state.topHandleDragOffsetY = (finalStart - currentItem.startSection) * sectionHeightPx
-                                                } else if (state.isBottomHandleDragging) {
+                                                    finalStart = proposedStart.coerceIn(0f, (finalEnd - minGap).coerceAtLeast(0f))
+                                                } else if (wasBottom) {
                                                     val deltaSection = state.bottomHandleDragOffsetY / sectionHeightPx
                                                     var proposedEnd = currentItem.endSection + deltaSection
                                                     proposedEnd = if (is24HourMode) (proposedEnd / 0.25f).roundToInt() * 0.25f else proposedEnd.roundToInt().toFloat()
-                                                    finalEnd = proposedEnd.coerceIn(finalStart + minGap, maxGridSections.toFloat())
-                                                    state.bottomHandleDragOffsetY = (finalEnd - currentItem.endSection) * sectionHeightPx
+                                                    finalEnd = proposedEnd.coerceIn((finalStart + minGap).coerceAtMost(maxGridSections.toFloat()), maxGridSections.toFloat())
                                                 }
                                                 if (finalStart != currentItem.startSection || finalEnd != currentItem.endSection) {
+                                                    if (wasTop) {
+                                                        state.topHandleDragOffsetY = (finalStart - currentItem.startSection) * sectionHeightPx
+                                                    } else if (wasBottom) {
+                                                        state.bottomHandleDragOffsetY = (finalEnd - currentItem.endSection) * sectionHeightPx
+                                                    }
                                                     currentActions.onCourseTimeAdjusted(currentItem.parentBlock, finalStart, finalEnd)
+                                                } else {
+                                                    state.topHandleDragOffsetY = 0f
+                                                    state.bottomHandleDragOffsetY = 0f
                                                 }
+                                            } else {
+                                                state.topHandleDragOffsetY = 0f
+                                                state.bottomHandleDragOffsetY = 0f
                                             }
+                                        },
+                                        onDragCancel = {
+                                            state.isTopHandleDragging = false
+                                            state.isBottomHandleDragging = false
+                                            state.topHandleDragOffsetY = 0f
+                                            state.bottomHandleDragOffsetY = 0f
                                         }
                                     )
                                 }
@@ -433,14 +453,17 @@ fun ScheduleGrid(
                             }
                         }
                 ) { measurables, constraints ->
-                    val cellWidth = constraints.maxWidth / displayDaysCount
+                    if (displayDaysCount <= 0) {
+                        return@Layout layout(constraints.maxWidth, constraints.maxHeight) {}
+                    }
+                    val cellWidthFloat = constraints.maxWidth.toFloat() / displayDaysCount
                     val minGapPx = if (is24HourMode) 0f else with(density) { 30.dp.toPx() }
 
                     val placeables = measurables.mapIndexed { index, measurable ->
                         val item = singleSchedulables[index]
                         val isExpanded = state.expandedItem != null && state.expandedItem?.parentBlock === item.parentBlock
 
-                        val originalHeightPx = ((item.endSection - item.startSection) * sectionHeightPx).toInt()
+                        val originalHeightPx = ((item.endSection - item.startSection) * sectionHeightPx).roundToInt()
 
                         var calculatedHeightPx = originalHeightPx
                         if (isExpanded) {
@@ -451,10 +474,17 @@ fun ScheduleGrid(
                             }
                         }
 
+                        val colStart = item.columnIndex * cellWidthFloat
+                        val colWidth = cellWidthFloat
+                        val subCount = if (isExpanded) 1 else item.subColumnCount.coerceAtLeast(1)
+                        val subIdx = if (isExpanded) 0 else item.subColumnIndex.coerceIn(0, subCount - 1)
+                        val subStartPx = (colStart + subIdx * (colWidth / subCount)).roundToInt()
+                        val subEndPx = (colStart + (subIdx + 1) * (colWidth / subCount)).roundToInt()
+
                         measurable.measure(
                             Constraints.fixed(
-                                (cellWidth / if (isExpanded) 1 else item.subColumnCount),
-                                calculatedHeightPx
+                                (subEndPx - subStartPx).coerceAtLeast(1),
+                                calculatedHeightPx.coerceAtLeast(1)
                             )
                         )
                     }
@@ -465,8 +495,11 @@ fun ScheduleGrid(
                             val isExpanded = state.expandedItem != null && state.expandedItem?.parentBlock === item.parentBlock
                             val isMoving = state.activeMoveIntent != null && state.activeMoveIntent?.parentBlock === item.parentBlock
 
-                            val originalX = item.columnIndex * cellWidth + (if (isExpanded) 0 else item.subColumnIndex * (cellWidth / item.subColumnCount))
-                            val originalY = (item.startSection * sectionHeightPx).toInt()
+                            val colStart = item.columnIndex * cellWidthFloat
+                            val subCount = if (isExpanded) 1 else item.subColumnCount.coerceAtLeast(1)
+                            val subIdx = if (isExpanded) 0 else item.subColumnIndex.coerceIn(0, subCount - 1)
+                            val originalX = (colStart + subIdx * (cellWidthFloat / subCount)).roundToInt()
+                            val originalY = (item.startSection * sectionHeightPx).roundToInt()
 
                             var xPosition = originalX
                             var yPosition = originalY
@@ -474,18 +507,18 @@ fun ScheduleGrid(
                             if (isMoving) {
                                 val intent = state.activeMoveIntent
                                 if (intent != null) {
-                                    val intentOriginalX = item.columnIndex * cellWidth
-                                    val intentOriginalY = (intent.initialStartSection * sectionHeightPx).toInt()
-                                    xPosition = (intentOriginalX + state.bodyDragOffsetX).toInt()
-                                    yPosition = (intentOriginalY + state.bodyDragOffsetY).toInt()
+                                    val intentOriginalX = colStart.roundToInt()
+                                    val intentOriginalY = (intent.initialStartSection * sectionHeightPx).roundToInt()
+                                    xPosition = (intentOriginalX + state.bodyDragOffsetX).roundToInt()
+                                    yPosition = (intentOriginalY + state.bodyDragOffsetY).roundToInt()
                                 }
                             } else if (isExpanded) {
                                 if (state.isTopHandleDragging || state.topHandleDragOffsetY != 0f) {
-                                    val originalHeightPx = ((item.endSection - item.startSection) * sectionHeightPx).toInt()
+                                    val originalHeightPx = ((item.endSection - item.startSection) * sectionHeightPx).roundToInt()
                                     yPosition = if (originalHeightPx - state.topHandleDragOffsetY >= minGapPx) {
-                                        (originalY + state.topHandleDragOffsetY).toInt()
+                                        (originalY + state.topHandleDragOffsetY).roundToInt()
                                     } else {
-                                        (originalY + (originalHeightPx - minGapPx)).toInt()
+                                        (originalY + (originalHeightPx - minGapPx)).roundToInt()
                                     }
                                 }
                             }

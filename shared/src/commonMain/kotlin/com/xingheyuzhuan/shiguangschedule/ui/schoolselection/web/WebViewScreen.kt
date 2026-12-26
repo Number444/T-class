@@ -168,10 +168,10 @@ fun WebViewScreen(
     val onSearch: (String) -> Unit = { query ->
         val trimmed = query.trim()
         if (trimmed.isNotBlank()) {
-            val formattedUrl = if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-                "https://$trimmed"
-            } else {
-                trimmed
+            val formattedUrl = when {
+                trimmed.startsWith("http://", ignoreCase = true) -> "http://" + trimmed.substring(7)
+                trimmed.startsWith("https://", ignoreCase = true) -> "https://" + trimmed.substring(8)
+                else -> "https://$trimmed"
             }
             keyboardController?.hide()
             currentUrl = formattedUrl
@@ -230,7 +230,11 @@ fun WebViewScreen(
                         if (isEditingUrl) {
                             IconButton(
                                 onClick = { onSearch(inputUrl) },
-                                enabled = inputUrl.trim().isNotBlank() && inputUrl.trim() != "https://"
+                                enabled = inputUrl.trim().let {
+                                    it.isNotBlank() &&
+                                        !it.equals("https://", ignoreCase = true) &&
+                                        !it.equals("http://", ignoreCase = true)
+                                }
                             ) {
                                 Icon(
                                     vectorResource(Res.drawable.arrow_forward_24px),
@@ -369,7 +373,11 @@ fun WebViewScreen(
                 controller = webViewController,
                 bridgeHandler = bridgeHandler,
                 onProgressChange = { loadingProgress = it },
-                onTitleChange = { pageTitle = it },
+                        onTitleChange = { newTitle ->
+                    pageTitle = newTitle.ifBlank {
+                        if (currentUrl == "about:blank") titleEnterUrl else currentUrl
+                    }
+                },
                 onSslError = { failingUrl, onProceed, onCancel ->
                     uiEventChannel.trySend(
                         WebUiEvent.ShowSslWarning(

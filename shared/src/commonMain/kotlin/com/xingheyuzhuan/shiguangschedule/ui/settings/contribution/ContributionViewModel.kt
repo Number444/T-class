@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xingheyuzhuan.shiguangschedule.data.model.ContributionList
 import com.xingheyuzhuan.shiguangschedule.data.repository.ContributionRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,17 +32,21 @@ class ContributionViewModel(
     private val _selectedTabIndex = MutableStateFlow(0)
     val selectedTabIndex = _selectedTabIndex.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         loadContributions()
     }
 
     fun loadContributions() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.value = ContributionUiState.Loading
             try {
                 val data = contributionRepository.getContributions()
                 _uiState.value = ContributionUiState.Success(data)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.value = ContributionUiState.Error(e.message ?: "未知错误")
             }
         }

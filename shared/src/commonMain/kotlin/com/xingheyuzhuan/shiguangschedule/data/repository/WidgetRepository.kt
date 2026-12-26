@@ -55,6 +55,14 @@ class WidgetRepository(
     }
 
     /**
+     * 原子化替换所有 Widget 课程。
+     */
+    suspend fun replaceCourses(courses: List<WidgetCourse>) {
+        widgetCourseDao.replaceAll(courses)
+        _dataUpdatedChannel.trySend(Unit)
+    }
+
+    /**
      * 插入或更新小组件设置。
      */
     suspend fun insertOrUpdateAppSettings(settings: WidgetAppSettings) {
@@ -118,11 +126,9 @@ class WidgetRepository(
      * 计算指定日期所在周的起始日期。
      */
     private fun getStartDayOfWeek(date: LocalDate, firstDayOfWeekInt: Int): LocalDate {
-        val targetFirstDay = DayOfWeek(firstDayOfWeekInt)
-        var current = date
-        while (current.dayOfWeek != targetFirstDay) {
-            current = current.minus(1, DateTimeUnit.DAY)
-        }
-        return current
+        val safeFirstDay = firstDayOfWeekInt.takeIf { it in 1..7 } ?: DayOfWeek.MONDAY.isoDayNumber
+        val currentDay = date.dayOfWeek.isoDayNumber
+        val diff = (currentDay - safeFirstDay + 7) % 7
+        return date.minus(diff, DateTimeUnit.DAY)
     }
 }

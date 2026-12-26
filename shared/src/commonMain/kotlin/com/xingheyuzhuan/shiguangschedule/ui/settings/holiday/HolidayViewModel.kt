@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.xingheyuzhuan.shiguangschedule.data.api.date.ApiDateImporter
 import com.xingheyuzhuan.shiguangschedule.data.model.Holiday
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,12 +44,14 @@ class HolidayViewModel(
      * 触发在线网络同步
      */
     fun syncFromApi() {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, message = null) }
             try {
                 ApiDateImporter.importAndSaveSkippedDates(appSettingsRepository)
                 _uiState.update { it.copy(isLoading = false, message = "同步成功") }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.update { it.copy(isLoading = false, message = "同步失败: ${e.message ?: "未知错误"}") }
             }
         }
@@ -68,11 +71,13 @@ class HolidayViewModel(
         dates: Set<LocalDate>,
         oldHoliday: Holiday? = null
     ) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty() || dates.isEmpty()) return
         viewModelScope.launch {
             val currentSettings = appSettingsRepository.getAppSettingsOnce()
             val existing = currentSettings.holidays.toMutableList()
 
-            val updatedHoliday = Holiday(name = name, isHoliday = isHoliday, dates = dates)
+            val updatedHoliday = Holiday(name = trimmedName, isHoliday = isHoliday, dates = dates)
 
             if (oldHoliday != null) {
                 // 编辑模式：按原始对象查找并替换
@@ -84,7 +89,7 @@ class HolidayViewModel(
                 }
             } else {
                 // 新增模式：若存在同名同类型的项则替换，否则直接追加
-                val index = existing.indexOfFirst { it.name == name && it.isHoliday == isHoliday }
+                val index = existing.indexOfFirst { it.name == trimmedName && it.isHoliday == isHoliday }
                 if (index >= 0) {
                     existing[index] = updatedHoliday
                 } else {

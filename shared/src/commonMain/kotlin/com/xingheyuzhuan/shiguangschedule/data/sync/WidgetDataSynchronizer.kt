@@ -9,6 +9,7 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseTableRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.TimeScheduleRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.WidgetRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -26,8 +28,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -56,6 +61,7 @@ class WidgetDataSynchronizer(
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val widgetSyncDays = 7 // 每次同步未来 7 天的数据
     private val isStarted = MutableStateFlow(false)
+    private val syncMutex = Mutex()
 
     // 内部通道：用于向各平台分发“数据同步完成”的通知信号
     private val _syncCompletedChannel = Channel<Unit>(Channel.CONFLATED)
@@ -68,32 +74,24 @@ class WidgetDataSynchronizer(
      * 当当前课表 ID 或其绑定的作息规则改变时，自动触发重新计算。
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val syncFlow: Flow<Unit> = appSettingsRepository.getAppSettings()
-        .flatMapLatest { appSettings ->
-            val tableId = appSettings.currentCourseTableId
+    private val upstreamTriggerFlow: Flow<Triple<AppSettingsModel, List<CourseWithWeeks>, CourseTableConfig?>> =
+        appSettingsRepository.getAppSettings()
+            .flatMapLatest { appSettings ->
+                val tableId = appSettings.currentCourseTableId
 
-            if (tableId.isNotEmpty()) {
-                val coursesFlow = courseTableRepository.getCoursesWithWeeksByTableId(tableId)
-                // 监听当前课表关联的作息规则或绑定变化
-                val timeScheduleFlow = timeScheduleRepository.getTimeScheduleFlowByTableId(tableId)
-                val configFlow = appSettingsRepository.getCourseTableConfigFlow(tableId)
+                if (tableId.isNotEmpty()) {
+                    val coursesFlow = courseTableRepository.getCoursesWithWeeksByTableId(tableId)
+                    // 监听当前课表关联的作息规则或绑定变化
+                    val timeScheduleFlow = timeScheduleRepository.getTimeScheduleFlowByTableId(tableId)
+                    val configFlow = appSettingsRepository.getCourseTableConfigFlow(tableId)
 
-                combine(coursesFlow, timeScheduleFlow, configFlow) { courses, _, config ->
-                    Triple(appSettings, courses, config)
+                    combine(coursesFlow, timeScheduleFlow, configFlow) { courses, _, config ->
+                        Triple(appSettings, courses, config)
+                    }
+                } else {
+                    flowOf(Triple(appSettings, emptyList(), null))
                 }
-            } else {
-                flowOf(Triple(appSettings, emptyList(), null))
             }
-        }
-        .map { (appSettings, coursesWithWeeks, config) ->
-            if (config != null) {
-                performSync(appSettings, config, coursesWithWeeks)
-            } else {
-                // 配置为空时清空小组件数据
-                widgetRepository.deleteAll()
-                widgetRepository.insertOrUpdateAppSettings(WidgetAppSettings(id = 1, semesterStartDate = null))
-            }
-        }
 
     init {
         // 自动触发启动
@@ -102,19 +100,32 @@ class WidgetDataSynchronizer(
 
     /**
      * 启动自动同步监听（跨平台调用入口）。
-     * 会对数据库流的变化进行防抖处理，并在每次同步完成后发出通知。
+     * 先对上游变更流进行防抖处理，再执行写库并在每次同步完成后发出通知。
      */
-    @OptIn(FlowPreview::class)
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     fun startSync() {
         // 确保防重：若已经启动过则直接返回
         if (isStarted.value) return
         isStarted.value = true
 
         // 1. 监听课表数据与小组件所需数据的实时变更
-        syncFlow
-            .debounce(500.milliseconds)
+        upstreamTriggerFlow
+            .debounce(300.milliseconds)
+            .mapLatest { (appSettings, coursesWithWeeks, config) ->
+                syncMutex.withLock {
+                    if (config != null) {
+                        performSync(appSettings, config, coursesWithWeeks)
+                    } else {
+                        clearWidgetData()
+                    }
+                }
+            }
             .onEach {
                 _syncCompletedChannel.trySend(Unit)
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                e.printStackTrace()
             }
             .launchIn(scope)
 
@@ -127,6 +138,10 @@ class WidgetDataSynchronizer(
             .onEach {
                 _syncCompletedChannel.trySend(Unit)
             }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                e.printStackTrace()
+            }
             .launchIn(scope)
     }
 
@@ -134,19 +149,25 @@ class WidgetDataSynchronizer(
      * 手动触发一次性数据同步（挂起函数）。
      */
     suspend fun syncNow() {
-        val appSettings = appSettingsRepository.getAppSettings().first()
-        val tableId = appSettings.currentCourseTableId
+        syncMutex.withLock {
+            val appSettings = appSettingsRepository.getAppSettings().first()
+            val tableId = appSettings.currentCourseTableId
 
-        val coursesWithWeeks = if (tableId.isNotEmpty()) courseTableRepository.getCoursesWithWeeksByTableId(tableId).first() else emptyList()
-        val courseConfig = if (tableId.isNotEmpty()) appSettingsRepository.getCourseConfigOnce(tableId) else null
+            val coursesWithWeeks = if (tableId.isNotEmpty()) courseTableRepository.getCoursesWithWeeksByTableId(tableId).first() else emptyList()
+            val courseConfig = if (tableId.isNotEmpty()) appSettingsRepository.getCourseConfigOnce(tableId) else null
 
-        if (courseConfig != null) {
-            performSync(appSettings, courseConfig, coursesWithWeeks)
-        } else {
-            widgetRepository.deleteAll()
-            widgetRepository.insertOrUpdateAppSettings(WidgetAppSettings(id = 1, semesterStartDate = null))
+            if (courseConfig != null) {
+                performSync(appSettings, courseConfig, coursesWithWeeks)
+            } else {
+                clearWidgetData()
+            }
         }
         _syncCompletedChannel.trySend(Unit)
+    }
+
+    private suspend fun clearWidgetData() {
+        widgetRepository.replaceCourses(emptyList())
+        widgetRepository.insertOrUpdateAppSettings(WidgetAppSettings(id = 1, semesterStartDate = null))
     }
 
     /**
@@ -159,16 +180,14 @@ class WidgetDataSynchronizer(
     ) = withContext(Dispatchers.IO) {
         val tableId = courseConfig.courseTableId
         val semesterStartDateString = courseConfig.semesterStartDate ?: run {
-            widgetRepository.deleteAll()
-            widgetRepository.insertOrUpdateAppSettings(WidgetAppSettings(id = 1, semesterStartDate = null))
+            clearWidgetData()
             return@withContext
         }
         val semesterTotalWeeks = courseConfig.semesterTotalWeeks
-        val firstDayOfWeekInt = courseConfig.firstDayOfWeek
+        val firstDayOfWeekInt = courseConfig.firstDayOfWeek.takeIf { it in 1..7 } ?: DayOfWeek.MONDAY.isoDayNumber
 
         if (semesterTotalWeeks <= 0) {
-            widgetRepository.deleteAll()
-            widgetRepository.insertOrUpdateAppSettings(WidgetAppSettings(id = 1, semesterStartDate = null))
+            clearWidgetData()
             return@withContext
         }
 
@@ -191,8 +210,7 @@ class WidgetDataSynchronizer(
         val semesterStartDate: LocalDate = try {
             LocalDate.parse(semesterStartDateString)
         } catch (_: Exception) {
-            widgetRepository.deleteAll()
-            widgetRepository.insertOrUpdateAppSettings(WidgetAppSettings(id = 1, semesterStartDate = null))
+            clearWidgetData()
             return@withContext
         }
 
@@ -237,11 +255,11 @@ class WidgetDataSynchronizer(
 
                     // 处理自定义时间或标准时间段
                     if (course.isCustomTime) {
-                        startTime = course.customStartTime ?: ""
-                        endTime = course.customEndTime ?: ""
+                        startTime = course.customStartTime?.trim() ?: ""
+                        endTime = course.customEndTime?.trim() ?: ""
                     } else {
-                        startTime = timeSlotMap[course.startSection]?.startTime ?: ""
-                        endTime = timeSlotMap[course.endSection]?.endTime ?: ""
+                        startTime = timeSlotMap[course.startSection]?.startTime?.trim() ?: ""
+                        endTime = timeSlotMap[course.endSection]?.endTime?.trim() ?: ""
                     }
 
                     // 检查该日期是否被设为调休/停课
@@ -263,22 +281,17 @@ class WidgetDataSynchronizer(
             }
         }
 
-        // 刷新 Widget 数据库：先清空旧数据，再批量插入新计算的课程
-        widgetRepository.deleteAll()
-        if (widgetCourses.isNotEmpty()) {
-            widgetRepository.insertAll(widgetCourses)
-        }
+        // 原子化刷新 Widget 数据库：在单事务内替换课程数据，消除空窗期
+        widgetRepository.replaceCourses(widgetCourses)
     }
 
     /**
      * 根据设定的每周起始日（如周一或周日），向前推算并对齐给定日期所在周的起始日。
      */
     private fun getStartDayOfWeek(date: LocalDate, firstDayOfWeekInt: Int): LocalDate {
-        val targetFirstDay = DayOfWeek(firstDayOfWeekInt)
-        var current = date
-        while (current.dayOfWeek != targetFirstDay) {
-            current = current.minus(1, DateTimeUnit.DAY)
-        }
-        return current
+        val safeFirstDay = firstDayOfWeekInt.takeIf { it in 1..7 } ?: DayOfWeek.MONDAY.isoDayNumber
+        val currentDay = date.dayOfWeek.isoDayNumber
+        val diff = (currentDay - safeFirstDay + 7) % 7
+        return date.minus(diff, DateTimeUnit.DAY)
     }
 }

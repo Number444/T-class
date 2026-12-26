@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -27,6 +29,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,55 +48,61 @@ import shiguangschedule.shared.generated.resources.*
 fun WebDialogHost(
     uiEvents: Flow<WebUiEvent>
 ) {
-    var currentEvent by remember { mutableStateOf<WebUiEvent?>(null) }
+    val eventQueue = remember { mutableStateListOf<WebUiEvent>() }
 
     LaunchedEffect(uiEvents) {
         uiEvents.collect { event ->
-            currentEvent = event
+            eventQueue.add(event)
         }
     }
 
-    when (val event = currentEvent) {
-        is WebUiEvent.ShowAlert -> {
+    val popHead = {
+        if (eventQueue.isNotEmpty()) {
+            eventQueue.removeAt(0)
+        }
+    }
+
+    when (val event = eventQueue.firstOrNull()) {
+        is WebUiEvent.ShowAlert -> key(event) {
             AlertHost(event.data, onConfirm = {
                 event.callback(true)
-                currentEvent = null
+                popHead()
             }, onDismiss = {
                 event.callback(false)
-                currentEvent = null
+                popHead()
             })
         }
-        is WebUiEvent.ShowPrompt -> {
+        is WebUiEvent.ShowPrompt -> key(event) {
             PromptHost(
                 event.data,
                 onRequestValidation = { input ->
                     event.onRequestValidation(input) {
-                        currentEvent = null
+                        popHead()
                     }
                 },
                 errorFlow = event.errorFeedbackFlow,
                 onCancel = {
                     event.onCancel()
-                    currentEvent = null
+                    popHead()
                 }
             )
         }
-        is WebUiEvent.ShowSingleSelection -> {
+        is WebUiEvent.ShowSingleSelection -> key(event) {
             SingleSelectionHost(event.data, onResult = { index ->
                 event.callback(index)
-                currentEvent = null
+                popHead()
             })
         }
-        is WebUiEvent.ShowSslWarning -> {
+        is WebUiEvent.ShowSslWarning -> key(event) {
             SslWarningHost(
                 data = event.data,
                 onProceed = {
                     event.data.onProceed()
-                    currentEvent = null
+                    popHead()
                 },
                 onCancel = {
                     event.data.onCancel()
-                    currentEvent = null
+                    popHead()
                 }
             )
         }
@@ -185,7 +194,9 @@ private fun SingleSelectionHost(data: SingleSelectionDialogData, onResult: (Int?
         dismissText = stringResource(Res.string.action_cancel),
     ) {
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            modifier = Modifier
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             data.items.forEachIndexed { index, item ->

@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -282,12 +283,14 @@ private fun InternalGradientSlider(
     val thumbRadiusInner = with(density) { 10.dp.toPx() }
     val strokeWidthPx = with(density) { 2.dp.toPx() }
     val horizontalPaddingPx = with(density) { 12.dp.toPx() }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
 
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth().height(32.dp)
     ) {
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx = constraints.maxHeight.toFloat()
+        val usableTrackWidth = (widthPx - 2 * horizontalPaddingPx).coerceAtLeast(1f)
 
         Box(
             modifier = Modifier
@@ -295,13 +298,14 @@ private fun InternalGradientSlider(
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .clip(SliderTrackShape)
                 .background(gradient)
-                .pointerInput(range, widthPx) {
+                .pointerInput(range) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        val trackWidth = size.width.toFloat().coerceAtLeast(1f)
                         val updateValue = { offset: Offset ->
-                            val ratio = (offset.x / widthPx).coerceIn(0f, 1f)
+                            val ratio = (offset.x / trackWidth).coerceIn(0f, 1f)
                             val newValue = ratio * (range.endInclusive - range.start) + range.start
-                            onValueChange(newValue)
+                            currentOnValueChange(newValue)
                         }
                         updateValue(down.position)
                         drag(down.id) { change ->
@@ -314,7 +318,7 @@ private fun InternalGradientSlider(
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
-            val thumbX = (fraction * widthPx).coerceIn(horizontalPaddingPx, widthPx - horizontalPaddingPx)
+            val thumbX = horizontalPaddingPx + fraction * usableTrackWidth
             val centerY = heightPx / 2
             drawCircle(Color.Black.copy(alpha = 0.2f), radius = thumbRadiusOuter, center = Offset(thumbX, centerY))
             drawCircle(Color.White, radius = thumbRadiusInner, center = Offset(thumbX, centerY))

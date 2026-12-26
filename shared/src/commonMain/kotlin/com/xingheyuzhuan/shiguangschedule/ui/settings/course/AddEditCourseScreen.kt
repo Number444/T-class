@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -156,6 +157,7 @@ fun AddEditCourseScreen(
             if (uiState.isEditing) {
                 MiuixGlassTopActionButton(
                     onClick = { showDeleteConfirmDialog = true },
+                    enabled = !uiState.isSaving,
                     modifier = Modifier.padding(end = 8.dp),
                 ) {
                     Icon(
@@ -190,7 +192,7 @@ fun AddEditCourseScreen(
                         ToastManager.show(firstError)
                     }
                 },
-                enabled = uiState.isDataLoaded,
+                enabled = uiState.isDataLoaded && !uiState.isSaving,
                 modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
@@ -218,6 +220,7 @@ fun AddEditCourseScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = navBottom + 24.dp)

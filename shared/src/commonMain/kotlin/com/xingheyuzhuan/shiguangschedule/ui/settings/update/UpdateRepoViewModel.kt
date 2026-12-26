@@ -7,6 +7,7 @@ import com.xingheyuzhuan.shiguangschedule.data.model.RepositoryInfo
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.GitRepositoryImpl
 import com.xingheyuzhuan.shiguangschedule.data.repository.SchoolRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,19 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.koin.core.annotation.KoinViewModel
 import shiguangschedule.shared.generated.resources.Res
+
+internal object UpdateRepoValidation {
+    private val allowedSchemes = listOf("http://", "https://", "ssh://", "git://")
+
+    fun isValidRepoUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return false
+        val matchedScheme = allowedSchemes.firstOrNull { trimmed.startsWith(it, ignoreCase = true) }
+            ?: return false
+        val remainder = trimmed.substring(matchedScheme.length)
+        return remainder.isNotBlank() && !remainder.any { it.isWhitespace() }
+    }
+}
 
 @KoinViewModel
 open class UpdateRepoViewModel(
@@ -83,6 +97,7 @@ open class UpdateRepoViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.update { currentState ->
                     currentState.copy(logs = "错误：加载仓库列表失败。\n${e.message}")
                 }
@@ -132,9 +147,24 @@ open class UpdateRepoViewModel(
         if (currentState.isUpdating) return
 
         val repoToUpdate = if (originalRepo.editable) {
+            val trimmedUrl = currentState.currentEditableUrl.trim()
+            val trimmedBranch = currentState.currentEditableBranch.trim()
+            if (!UpdateRepoValidation.isValidRepoUrl(trimmedUrl)) {
+                _uiState.update {
+                    it.copy(logs = "错误：仓库 URL 无效，请输入以 http://、https://、ssh:// 或 git:// 开头的完整地址。")
+                }
+                return
+            }
+            if (trimmedBranch.isEmpty()) {
+                _uiState.update {
+                    it.copy(logs = "错误：分支名称不能为空。")
+                }
+                return
+            }
+
             val newCredentials = if (originalRepo.repoType == RepoType.PRIVATE_REPO) {
                 mapOf(
-                    "username" to currentState.currentEditableUsername,
+                    "username" to currentState.currentEditableUsername.trim(),
                     "password" to currentState.currentEditablePassword
                 )
             } else {
@@ -142,8 +172,8 @@ open class UpdateRepoViewModel(
             }
 
             originalRepo.copy(
-                url = currentState.currentEditableUrl,
-                branch = currentState.currentEditableBranch,
+                url = trimmedUrl,
+                branch = trimmedBranch,
                 credentials = newCredentials
             )
         } else {
@@ -158,35 +188,43 @@ open class UpdateRepoViewModel(
                 )
             }
 
-            gitRepository.updateRepository(repoToUpdate) { log ->
-                _uiState.update { state ->
-                    val currentLogs = state.logs
+            try {
+                gitRepository.updateRepository(repoToUpdate) { log ->
+                    _uiState.update { state ->
+                        val currentLogs = state.logs
 
-                    val newLogs = if (log.startsWith("\r")) {
-                        val cleanLog = log.removePrefix("\r")
-                        val lastNewlineIndex = currentLogs.lastIndexOf('\n')
-                        if (lastNewlineIndex != -1) {
-                            currentLogs.substring(0, lastNewlineIndex + 1) + cleanLog
+                        val newLogs = if (log.startsWith("\r")) {
+                            val cleanLog = log.removePrefix("\r")
+                            val lastNewlineIndex = currentLogs.lastIndexOf('\n')
+                            if (lastNewlineIndex != -1) {
+                                currentLogs.substring(0, lastNewlineIndex + 1) + cleanLog
+                            } else {
+                                cleanLog
+                            }
                         } else {
-                            cleanLog
+                            if (currentLogs.isEmpty()) {
+                                log
+                            } else if (currentLogs.endsWith("\n")) {
+                                currentLogs + log
+                            } else {
+                                "$currentLogs\n$log"
+                            }
                         }
-                    } else {
-                        if (currentLogs.isEmpty()) {
-                            log
-                        } else if (currentLogs.endsWith("\n")) {
-                            currentLogs + log
-                        } else {
-                            "$currentLogs\n$log"
-                        }
+
+                        state.copy(logs = newLogs)
                     }
-
-                    state.copy(logs = newLogs)
                 }
+
+                schoolRepository.refresh()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { state ->
+                    val prefix = if (state.logs.isBlank()) "" else "${state.logs}\n"
+                    state.copy(logs = "${prefix}错误：更新过程中发生异常：${e.message ?: "未知错误"}")
+                }
+            } finally {
+                _uiState.update { it.copy(isUpdating = false) }
             }
-
-            schoolRepository.refresh()
-
-            _uiState.update { it.copy(isUpdating = false) }
         }
     }
 }

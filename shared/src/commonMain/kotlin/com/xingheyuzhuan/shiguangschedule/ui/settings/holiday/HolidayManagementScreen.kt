@@ -46,6 +46,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassTopActionButto
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSegmentedTabs
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixSubPageScaffold
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixTextField
+import com.xingheyuzhuan.shiguangschedule.ui.components.ToastManager
 import com.xingheyuzhuan.shiguangschedule.ui.components.miuixGlassDatePickerColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
@@ -479,13 +480,19 @@ private fun HolidayEditDialog(
                             if (startMillis != null && endMillis != null) {
                                 val startDate = Instant.fromEpochMilliseconds(startMillis).toLocalDateTime(TimeZone.UTC).date
                                 val endDate = Instant.fromEpochMilliseconds(endMillis).toLocalDateTime(TimeZone.UTC).date
-                                var curr = startDate
-                                while (curr <= endDate) {
-                                    if (!selectedDates.contains(curr)) selectedDates.add(curr)
-                                    curr = LocalDate.fromEpochDays(curr.toEpochDays() + 1)
+                                if (endDate.toEpochDays() - startDate.toEpochDays() <= 366) {
+                                    var curr = startDate
+                                    while (curr <= endDate) {
+                                        if (!selectedDates.contains(curr)) selectedDates.add(curr)
+                                        curr = LocalDate.fromEpochDays(curr.toEpochDays() + 1)
+                                    }
+                                    showDateRangePicker = false
+                                } else {
+                                    ToastManager.show("单次最多添加 366 天，请缩小日期范围")
                                 }
+                            } else {
+                                showDateRangePicker = false
                             }
-                            showDateRangePicker = false
                         },
                         role = GlassDialogButtonRole.Primary,
                         modifier = Modifier.weight(1f),
@@ -513,7 +520,7 @@ private fun DateChipFlow(
         Text(
             text = stringResource(Res.string.holiday_no_selected_dates),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
         )
     } else {
         val shouldScroll = maxHeight != null && sortedDates.size > 8

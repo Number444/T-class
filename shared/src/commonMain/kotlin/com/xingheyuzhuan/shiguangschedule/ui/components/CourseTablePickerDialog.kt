@@ -1,8 +1,10 @@
 package com.xingheyuzhuan.shiguangschedule.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -34,8 +38,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTable
@@ -194,6 +205,8 @@ fun CourseTablePickerDialog(
                 ) {
                     MiuixText(
                         text = stringResource(Res.string.action_cancel),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -210,6 +223,8 @@ fun CourseTablePickerDialog(
                 ) {
                     MiuixText(
                         text = stringResource(Res.string.action_confirm),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -219,8 +234,20 @@ fun CourseTablePickerDialog(
     }
 
     if (showAddTableDialog) {
-        val toastAddSuccess = stringResource(Res.string.toast_add_table_success, newTableName)
+        val trimmedName = newTableName.trim()
+        val toastAddSuccess = stringResource(Res.string.toast_add_table_success, trimmedName)
         val toastNameEmpty = stringResource(Res.string.toast_name_empty)
+
+        val submitNewTable = {
+            if (trimmedName.isNotEmpty()) {
+                deps.createNewCourseTable(trimmedName)
+                ToastManager.show(toastAddSuccess)
+                showAddTableDialog = false
+                newTableName = ""
+            } else {
+                ToastManager.show(toastNameEmpty)
+            }
+        }
 
         MiuixGlassDialog(
             onDismissRequest = {
@@ -229,16 +256,7 @@ fun CourseTablePickerDialog(
             },
             title = stringResource(Res.string.dialog_title_add_table),
             confirmText = stringResource(Res.string.action_add),
-            onConfirm = {
-                if (newTableName.isNotBlank()) {
-                    deps.createNewCourseTable(newTableName)
-                    ToastManager.show(toastAddSuccess)
-                    showAddTableDialog = false
-                    newTableName = ""
-                } else {
-                    ToastManager.show(toastNameEmpty)
-                }
-            },
+            onConfirm = submitNewTable,
             dismissText = stringResource(Res.string.action_cancel),
             onDismissButtonClick = {
                 showAddTableDialog = false
@@ -250,6 +268,8 @@ fun CourseTablePickerDialog(
                 onValueChange = { newTableName = it },
                 label = stringResource(Res.string.label_table_name),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submitNewTable() }),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -278,7 +298,9 @@ fun CourseTablePickerCard(
                 if (isSelected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, PickerCardShape)
                 else Modifier
             )
-            .clickable { onCardClick(courseTable) },
+            .clip(PickerCardShape)
+            .semantics { this.selected = isSelected }
+            .clickable(role = Role.RadioButton) { onCardClick(courseTable) },
         cornerRadius = 14.dp,
         colors = MiuixCardDefaults.defaultColors(color = containerColor),
     ) {
@@ -315,15 +337,23 @@ fun CourseTablePickerCard(
                         formatEpochMillis(courseTable.createdAt)
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f)
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
             if (isCurrentActive) {
-                Text(
-                    stringResource(Res.string.label_current),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MiuixTheme.colorScheme.primary
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.label_current),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }

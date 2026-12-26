@@ -215,10 +215,22 @@ object SoftGlassWidgetStyleHelper {
     fun isCourseNotEnded(endTime: String, now: LocalTime): Boolean {
         if (endTime.isBlank()) return true
         return try {
-            LocalTime.parse(endTime) > now
+            LocalTime.parse(endTime.trim()) > now
         } catch (_: Exception) {
             true
         }
+    }
+
+    /**
+     * 将 "HH:mm" 或 "H:mm" 解析为当天分钟数用于稳定排序；无法解析时排在末尾。
+     */
+    fun parseTimeMinutesOrMax(timeStr: String): Int {
+        val parts = timeStr.trim().split(":")
+        if (parts.size < 2) return Int.MAX_VALUE
+        val hour = parts[0].trim().toIntOrNull() ?: return Int.MAX_VALUE
+        val minute = parts[1].trim().take(2).toIntOrNull() ?: return Int.MAX_VALUE
+        if (hour !in 0..23 || minute !in 0..59) return Int.MAX_VALUE
+        return hour * 60 + minute
     }
 
     fun formatCourseTimeRange(startTime: String, endTime: String, separator: String = "-"): String {

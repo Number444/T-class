@@ -13,6 +13,7 @@ import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetStyleP
 import com.xingheyuzhuan.shiguangschedule.data.model.schedule_style.WidgetThemeModeProto
 import com.xingheyuzhuan.shiguangschedule.data.model.toCompose
 import com.xingheyuzhuan.shiguangschedule.data.model.toProto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -37,6 +38,7 @@ object ScheduleStyleSerializer : OkioSerializer<ScheduleGridStyleProto> {
         return try {
             ScheduleGridStyleProto.ADAPTER.decode(source)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             defaultValue
         }
     }
@@ -107,6 +109,9 @@ class StyleSettingsRepository(
         val backupProto = ScheduleGridStyleProto.ADAPTER.decode(bytes)
         dataStore.updateData { backupProto }
         _styleUpdatedChannel.trySend(Unit)
+        Unit
+    }.onFailure {
+        if (it is CancellationException) throw it
     }
 
     /**

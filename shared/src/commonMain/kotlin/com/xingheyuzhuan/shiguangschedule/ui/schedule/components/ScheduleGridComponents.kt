@@ -539,7 +539,8 @@ fun TimeColumn(
 fun BoxScope.CourseEditHandles(
     onDragStart: (isTop: Boolean) -> Unit,
     onDragging: (deltaY: Float) -> Unit,
-    onDragEnd: () -> Unit
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit = {}
 ) {
     val handleBoxSize = 32.dp
 
@@ -552,6 +553,7 @@ fun BoxScope.CourseEditHandles(
                 detectDragGestures(
                     onDragStart = { onDragStart(true) },
                     onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragCancel() },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         onDragging(dragAmount.y)
@@ -572,6 +574,7 @@ fun BoxScope.CourseEditHandles(
                 detectDragGestures(
                     onDragStart = { onDragStart(false) },
                     onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragCancel() },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         onDragging(dragAmount.y)

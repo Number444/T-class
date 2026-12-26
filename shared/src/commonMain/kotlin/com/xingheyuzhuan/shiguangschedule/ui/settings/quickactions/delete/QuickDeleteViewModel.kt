@@ -6,6 +6,8 @@ import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTable
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseWithWeeks
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseTableRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +55,7 @@ data class QuickDeleteUiState(
     // 预览数据
     val affectedCourses: List<AffectedCourseItem> = emptyList(),
     val semesterStartDate: LocalDate? = null,
+    val totalWeeks: Int = 20,
     val isLoading: Boolean = false,
     val errorMessage: UiTextRes? = null,
     val successMessage: UiTextRes? = null
@@ -66,6 +69,8 @@ class QuickDeleteViewModel(
 
     private val _uiState = MutableStateFlow(QuickDeleteUiState())
     val uiState: StateFlow<QuickDeleteUiState> = _uiState.asStateFlow()
+
+    private var previewJob: Job? = null
 
     init {
         loadInitialData()
@@ -84,13 +89,16 @@ class QuickDeleteViewModel(
                 val semesterStartDate = try {
                     courseConfig?.semesterStartDate?.let { LocalDate.parse(it) }
                 } catch (_: Exception) { null }
+                val totalWeeks = (courseConfig?.semesterTotalWeeks ?: 20).coerceIn(1, 30)
 
                 _uiState.update { it.copy(
                     allCourseTables = allTables,
                     selectedCourseTable = selectedTable,
-                    semesterStartDate = semesterStartDate
+                    semesterStartDate = semesterStartDate,
+                    totalWeeks = totalWeeks,
                 ) }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.update { it.copy(errorMessage = UiTextRes(Res.string.error_load_failed)) }
             }
         }
@@ -143,7 +151,8 @@ class QuickDeleteViewModel(
      * 核心刷新预览：将多维度选择转换为 (周次, 星期) 的并集
      */
     private fun refreshPreview() {
-        viewModelScope.launch {
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
             val state = _uiState.value
             val tableId = state.selectedCourseTable?.id ?: return@launch
 
@@ -151,7 +160,7 @@ class QuickDeleteViewModel(
             val noDateRangeSelection = state.startDate == null || state.endDate == null
 
             if (noWeekDaySelection && noDateRangeSelection) {
-                _uiState.update { it.copy(affectedCourses = emptyList()) }
+                _uiState.update { it.copy(affectedCourses = emptyList(), isLoading = false) }
                 return@launch
             }
 
@@ -208,6 +217,7 @@ class QuickDeleteViewModel(
      * 执行删除逻辑
      */
     fun executeDelete() {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             val state = _uiState.value
             val currentAffected = state.affectedCourses
@@ -237,6 +247,7 @@ class QuickDeleteViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.update {
                     it.copy(
                         errorMessage = UiTextRes(Res.string.error_op_failed, listOf(e.message ?: "")),

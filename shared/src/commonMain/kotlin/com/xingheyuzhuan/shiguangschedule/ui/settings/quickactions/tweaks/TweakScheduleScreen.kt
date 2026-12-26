@@ -47,9 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseWithWeeks
 import com.xingheyuzhuan.shiguangschedule.data.model.Holiday
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseTableRepository.TweakMode
@@ -160,12 +163,14 @@ fun TweakScheduleScreen(
         actions = {
             MiuixGlassTopActionButton(
                 onClick = { viewModel.moveCourses() },
+                enabled = !uiState.isLoading,
                 modifier = Modifier.padding(end = 8.dp),
             ) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.check_24px),
                     contentDescription = a11ySaveTweak,
-                    tint = MiuixTheme.colorScheme.onBackground,
+                    tint = if (!uiState.isLoading) MiuixTheme.colorScheme.onBackground
+                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 )
             }
         }
@@ -211,6 +216,8 @@ fun TweakScheduleScreen(
                                     text = uiState.selectedCourseTable?.name ?: actionSelectTable,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MiuixTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Icon(
                                     imageVector = vectorResource(Res.drawable.arrow_forward_24px),
@@ -512,10 +519,23 @@ fun CourseDisplayCard(title: String, courses: List<CourseWithWeeks>, modifier: M
         colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp)) {
                 if (courses.isEmpty()) {
-                    item { Text(text = textNoCourse, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp)) }
+                    item {
+                        Text(
+                            text = textNoCourse,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
                 } else {
                     items(courses) { courseWithWeeks: CourseWithWeeks ->
                         val course = courseWithWeeks.course
@@ -526,8 +546,20 @@ fun CourseDisplayCard(title: String, courses: List<CourseWithWeeks>, modifier: M
                             stringResource(sectionFormatRes, dayString, (course.startSection ?: 0).toString(), (course.endSection ?: 0).toString())
                         }
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            Text(text = course.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(text = detailsText, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                text = course.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = detailsText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -546,6 +578,7 @@ private fun DateButton(label: String, date: LocalDate, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -565,7 +598,7 @@ private fun DateButton(label: String, date: LocalDate, onClick: () -> Unit) {
 
 private fun Long.toLocalDate(): LocalDate =
     Instant.fromEpochMilliseconds(this)
-        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .toLocalDateTime(TimeZone.UTC)
         .date
 
 @Composable

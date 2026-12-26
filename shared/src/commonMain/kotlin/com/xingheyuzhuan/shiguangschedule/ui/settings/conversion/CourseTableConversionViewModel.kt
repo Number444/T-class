@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xingheyuzhuan.shiguangschedule.data.model.CourseImportExport
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseConversionRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,6 +109,7 @@ class CourseTableConversionViewModel(
                     }
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 val errorMessage = e.message ?: ""
                 val message = getString(Res.string.error_export_failed, errorMessage)
                 _events.send(ConversionEvent.ShowMessage(message))
@@ -131,7 +133,8 @@ class CourseTableConversionViewModel(
 
                 val message = getString(Res.string.toast_import_success)
                 _events.send(ConversionEvent.ShowMessage(message))
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 val message = getString(Res.string.error_import_failed)
                 _events.send(ConversionEvent.ShowMessage(message))
             } finally {
@@ -154,7 +157,8 @@ class CourseTableConversionViewModel(
                     getString(Res.string.error_sync_calendar_failed)
                 }
                 _events.send(ConversionEvent.ShowMessage(message))
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 val message = getString(Res.string.error_sync_calendar_failed)
                 _events.send(ConversionEvent.ShowMessage(message))
             } finally {

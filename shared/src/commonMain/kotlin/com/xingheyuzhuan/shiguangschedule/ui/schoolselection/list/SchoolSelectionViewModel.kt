@@ -7,6 +7,7 @@ import com.xingheyuzhuan.shiguangschedule.data.model.SchoolHistoryModel
 import com.xingheyuzhuan.shiguangschedule.data.repository.GitRepositoryImpl
 import com.xingheyuzhuan.shiguangschedule.data.repository.SchoolHistoryRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.SchoolRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -15,6 +16,52 @@ import org.koin.core.annotation.KoinViewModel
 import school_index.AdapterCategory
 import school_index.School
 import shiguangschedule.shared.generated.resources.Res
+
+internal object SchoolSelectionHelpers {
+    private val regularCategories = setOf(
+        AdapterCategory.BACHELOR_AND_ASSOCIATE,
+        AdapterCategory.POSTGRADUATE,
+    )
+
+    fun hasRegularSchoolAdapters(schools: List<School>): Boolean {
+        return schools.any { school ->
+            school.adapters.any { it.category in regularCategories }
+        }
+    }
+
+    fun filterSchools(
+        schools: List<School>,
+        query: String,
+        category: AdapterCategory,
+    ): List<School> {
+        val categoryFiltered = schools.filter { school ->
+            school.adapters.any { adapter -> adapter.category == category }
+        }
+        val trimmedQuery = query.trim()
+        return if (trimmedQuery.isEmpty()) {
+            categoryFiltered
+        } else {
+            categoryFiltered.filter { school ->
+                school.name.contains(trimmedQuery, ignoreCase = true) ||
+                    school.initial.contains(trimmedQuery, ignoreCase = true)
+            }
+        }
+    }
+
+    fun orderSyncCandidates(repos: List<RepositoryInfo>): List<RepositoryInfo> {
+        return buildList {
+            repos.find { it.url.contains("itdong", ignoreCase = true) }?.let { add(it) }
+            repos.find { it.url.contains("gitee", ignoreCase = true) && it !in this }?.let { add(it) }
+            repos.filter { !it.editable && it !in this }.forEach { add(it) }
+        }
+    }
+
+    fun isSyncLogError(log: String): Boolean {
+        return log.contains("失败") ||
+            log.contains("错误") ||
+            log.contains("Exception", ignoreCase = true)
+    }
+}
 
 /**
  * 负责一级学校选择页面的数据管理、状态维护和过滤逻辑。
@@ -39,9 +86,15 @@ class SchoolSelectionViewModel(
     private val _syncStatusMessage = MutableStateFlow<String?>(null)
     val syncStatusMessage: StateFlow<String?> = _syncStatusMessage.asStateFlow()
 
+    private val _hasLoadedSchools = MutableStateFlow(false)
     private var hasAutoSyncedOnce = false
 
     private val _allSchools: StateFlow<List<School>> = schoolRepository.getSchoolsFlow()
+        .onEach { _hasLoadedSchools.value = true }
+        .catch {
+            _hasLoadedSchools.value = true
+            emit(emptyList())
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -50,18 +103,13 @@ class SchoolSelectionViewModel(
 
     init {
         viewModelScope.launch {
-            _allSchools.collect { schools ->
-                val hasRegularSchools = schools.any { school ->
-                    school.adapters.any {
-                        it.category == AdapterCategory.BACHELOR_AND_ASSOCIATE ||
-                            it.category == AdapterCategory.POSTGRADUATE
+            combine(_hasLoadedSchools, _allSchools) { loaded, schools -> loaded to schools }
+                .collect { (loaded, schools) ->
+                    if (loaded && !SchoolSelectionHelpers.hasRegularSchoolAdapters(schools) && !hasAutoSyncedOnce) {
+                        hasAutoSyncedOnce = true
+                        syncAdaptersNow()
                     }
                 }
-                if (schools.isNotEmpty() && !hasRegularSchools && !hasAutoSyncedOnce) {
-                    hasAutoSyncedOnce = true
-                    syncAdaptersNow()
-                }
-            }
         }
     }
 
@@ -76,41 +124,39 @@ class SchoolSelectionViewModel(
             try {
                 val jsonBytes = Res.readBytes("files/git_repos.json")
                 val repos = Json.decodeFromString<List<RepositoryInfo>>(jsonBytes.decodeToString())
-                val orderedCandidates = buildList {
-                    repos.find { it.url.contains("itdong", ignoreCase = true) }?.let { add(it) }
-                    repos.find { it.url.contains("gitee", ignoreCase = true) }?.let { add(it) }
-                    repos.firstOrNull { !it.editable && it !in this }?.let { add(it) }
-                }
+                val orderedCandidates = SchoolSelectionHelpers.orderSyncCandidates(repos)
 
                 var synced = false
+                var lastErrorDetail: String? = null
                 for (repo in orderedCandidates) {
                     _syncStatusMessage.value = "正在同步：${repo.name}..."
                     var hadError = false
                     try {
                         gitRepository.updateRepository(repo) { log ->
-                            if (log.contains("失败") || log.contains("错误") || log.contains("Exception", ignoreCase = true)) {
+                            if (SchoolSelectionHelpers.isSyncLogError(log)) {
                                 hadError = true
+                                lastErrorDetail = log.trim().take(80)
                             }
                         }
                         schoolRepository.refresh()
                         val updated = schoolRepository.getSchools()
-                        val hasSchools = updated.any { s ->
-                            s.adapters.any {
-                                it.category == AdapterCategory.BACHELOR_AND_ASSOCIATE ||
-                                    it.category == AdapterCategory.POSTGRADUATE
-                            }
-                        }
-                        if (hasSchools && !hadError) {
+                        if (SchoolSelectionHelpers.hasRegularSchoolAdapters(updated) && !hadError) {
                             synced = true
                             break
                         }
-                    } catch (_: Exception) {
-                        // 自动回退下一个镜像源
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        lastErrorDetail = e.message?.take(80)
                     }
                 }
 
-                _syncStatusMessage.value = if (synced) null else "自动同步未完成，请检查网络或手动切换仓库源"
+                _syncStatusMessage.value = when {
+                    synced -> null
+                    !lastErrorDetail.isNullOrBlank() -> "自动同步未完成（$lastErrorDetail），请检查网络或手动切换仓库源"
+                    else -> "自动同步未完成，请检查网络或手动切换仓库源"
+                }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _syncStatusMessage.value = "同步失败：${e.message ?: "请检查网络连接"}"
             } finally {
                 _isSyncingRepo.value = false
@@ -118,8 +164,8 @@ class SchoolSelectionViewModel(
         }
     }
 
-    val isLoading: StateFlow<Boolean> = _allSchools
-        .map { it.isEmpty() }
+    val isLoading: StateFlow<Boolean> = _hasLoadedSchools
+        .map { !it }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -146,18 +192,7 @@ class SchoolSelectionViewModel(
         _searchQuery,
         _selectedCategory
     ) { allSchools, query, category ->
-        val categoryFiltered = allSchools.filter { school ->
-            school.adapters.any { adapter -> adapter.category == category }
-        }
-
-        if (query.isBlank()) {
-            categoryFiltered
-        } else {
-            categoryFiltered.filter { school ->
-                school.name.contains(query, ignoreCase = true) ||
-                        school.initial.contains(query, ignoreCase = true)
-            }
-        }
+        SchoolSelectionHelpers.filterSchools(allSchools, query, category)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

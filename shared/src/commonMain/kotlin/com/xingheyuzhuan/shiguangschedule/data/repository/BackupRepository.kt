@@ -1,14 +1,17 @@
 package com.xingheyuzhuan.shiguangschedule.data.repository
 
+import androidx.room3.withWriteTransaction
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfigDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTimeBindingDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseWeekDao
+import com.xingheyuzhuan.shiguangschedule.data.db.main.MainAppDatabase
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeSlotDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeTableComboDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeTableDao
 import com.xingheyuzhuan.shiguangschedule.data.model.CourseImportExport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -75,6 +78,7 @@ data class AppSettingsBackupEnvelope(
 @Single
 class BackupRepository(
     @Named("AppVersionName") private val appVersionName: String,
+    private val database: MainAppDatabase,
     private val appSettingsRepository: AppSettingsRepository,
     private val styleSettingsRepository: StyleSettingsRepository,
     private val courseTableDao: CourseTableDao,
@@ -150,6 +154,7 @@ class BackupRepository(
                 payloadMap = payloadMap
             )
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             null
         }
     }
@@ -193,6 +198,7 @@ class BackupRepository(
             }
             Result.success(Unit)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result.failure(e)
         }
     }
@@ -223,6 +229,7 @@ class BackupRepository(
 
             CourseImportExport.cbor.encodeToByteArray(CourseImportExport.TotalAppBackupEnvelope.serializer(), envelope)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             null
         }
     }
@@ -240,6 +247,7 @@ class BackupRepository(
             val envelope = try {
                 CourseImportExport.cbor.decodeFromByteArray(CourseImportExport.TotalAppBackupEnvelope.serializer(), cborBytes)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 return@withContext Result.failure(IllegalStateException(getString(Res.string.backup_err_corrupted)))
             }
 
@@ -253,52 +261,55 @@ class BackupRepository(
 
             val payload = envelope.databasePayload
 
-            // 清空旧数据（依外键从属倒序清理）
-            courseWeekDao.clearAll()
-            courseDao.clearAll()
-            courseTableConfigDao.clearAll()
-            courseTimeBindingDao.clearAll()
-            timeTableComboDao.clearAllRules()
-            timeTableComboDao.clearAll()
-            timeSlotDao.clearAll()
-            timeTableDao.clearAll()
-            courseTableDao.clearAll()
+            database.withWriteTransaction {
+                // 清空旧数据（依外键从属倒序清理）
+                courseWeekDao.clearAll()
+                courseDao.clearAll()
+                courseTableConfigDao.clearAll()
+                courseTimeBindingDao.clearAll()
+                timeTableComboDao.clearAllRules()
+                timeTableComboDao.clearAll()
+                timeSlotDao.clearAll()
+                timeTableDao.clearAll()
+                courseTableDao.clearAll()
 
-            // 写入新数据（依主从关系正序写入）
-            if (payload.courseTables.isNotEmpty()) {
-                payload.courseTables.forEach { courseTableDao.insert(it) }
-            }
-            if (payload.timeTables.isNotEmpty()) {
-                payload.timeTables.forEach { timeTableDao.insert(it) }
-            }
-            if (payload.timeSlots.isNotEmpty()) {
-                timeSlotDao.insertAll(payload.timeSlots)
-            }
-            if (payload.courseTables.isNotEmpty()) {
-                payload.courseTables.forEach { table ->
-                    payload.courseTableConfigs.find { it.courseTableId == table.id }?.let {
-                        courseTableConfigDao.insertOrUpdate(it)
+                // 写入新数据（依主从关系正序写入）
+                if (payload.courseTables.isNotEmpty()) {
+                    payload.courseTables.forEach { courseTableDao.insert(it) }
+                }
+                if (payload.timeTables.isNotEmpty()) {
+                    payload.timeTables.forEach { timeTableDao.insert(it) }
+                }
+                if (payload.timeSlots.isNotEmpty()) {
+                    timeSlotDao.insertAll(payload.timeSlots)
+                }
+                if (payload.courseTables.isNotEmpty()) {
+                    payload.courseTables.forEach { table ->
+                        payload.courseTableConfigs.find { it.courseTableId == table.id }?.let {
+                            courseTableConfigDao.insertOrUpdate(it)
+                        }
                     }
                 }
-            }
-            if (payload.courses.isNotEmpty()) {
-                courseDao.insertAll(payload.courses)
-            }
-            if (payload.courseWeeks.isNotEmpty()) {
-                courseWeekDao.insertAll(payload.courseWeeks)
-            }
-            if (payload.courseTimeBindings.isNotEmpty()) {
-                payload.courseTimeBindings.forEach { courseTimeBindingDao.insertOrUpdate(it) }
-            }
-            if (payload.timeTableCombos.isNotEmpty()) {
-                payload.timeTableCombos.forEach { timeTableComboDao.insertCombo(it) }
-            }
-            if (payload.timeTableComboRules.isNotEmpty()) {
-                timeTableComboDao.insertRules(payload.timeTableComboRules)
+                if (payload.courses.isNotEmpty()) {
+                    courseDao.insertAll(payload.courses)
+                }
+                if (payload.courseWeeks.isNotEmpty()) {
+                    courseWeekDao.insertAll(payload.courseWeeks)
+                }
+                if (payload.courseTimeBindings.isNotEmpty()) {
+                    payload.courseTimeBindings.forEach { courseTimeBindingDao.insertOrUpdate(it) }
+                }
+                if (payload.timeTableCombos.isNotEmpty()) {
+                    payload.timeTableCombos.forEach { timeTableComboDao.insertCombo(it) }
+                }
+                if (payload.timeTableComboRules.isNotEmpty()) {
+                    timeTableComboDao.insertRules(payload.timeTableComboRules)
+                }
             }
 
             Result.success(Unit)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result.failure(e)
         }
     }
@@ -319,6 +330,7 @@ class BackupRepository(
             )
             CourseImportExport.cbor.encodeToByteArray(StyleBackupEnvelope.serializer(), envelope)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             null
         }
     }
@@ -335,7 +347,8 @@ class BackupRepository(
 
             val envelope = try {
                 CourseImportExport.cbor.decodeFromByteArray(StyleBackupEnvelope.serializer(), styleBytes)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 return@withContext Result.failure(IllegalStateException(getString(Res.string.backup_err_corrupted)))
             }
 
@@ -370,6 +383,7 @@ class BackupRepository(
             )
             CourseImportExport.cbor.encodeToByteArray(AppSettingsBackupEnvelope.serializer(), envelope)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             null
         }
     }
@@ -386,7 +400,8 @@ class BackupRepository(
 
             val envelope = try {
                 CourseImportExport.cbor.decodeFromByteArray(AppSettingsBackupEnvelope.serializer(), bytes)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 return@withContext Result.failure(IllegalStateException(getString(Res.string.backup_err_corrupted)))
             }
 
@@ -397,6 +412,7 @@ class BackupRepository(
             appSettingsRepository.restoreAppSettingsFromBackupMap(envelope.settingsMap)
             Result.success(Unit)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result.failure(e)
         }
     }

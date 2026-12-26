@@ -123,7 +123,12 @@ fun ContributionScreen(
                         ContributorListContent(
                             list = listToShow,
                             onContributorClick = { url ->
-                                uriHandler.openUri(url)
+                                val trimmed = url.trim()
+                                if (trimmed.startsWith("https://", ignoreCase = true) ||
+                                    trimmed.startsWith("http://", ignoreCase = true)
+                                ) {
+                                    runCatching { uriHandler.openUri(trimmed) }
+                                }
                             }
                         )
                     }

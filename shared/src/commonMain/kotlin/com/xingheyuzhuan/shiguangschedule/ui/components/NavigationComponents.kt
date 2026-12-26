@@ -99,12 +99,16 @@ class GlassDropdownHostState {
     fun close(owner: Any) {
         if (ownerId === owner) {
             show = false
+            onDismissCallback = null
         }
     }
 
     fun dismissFromOutside() {
+        if (!show) return
         show = false
-        onDismissCallback?.invoke()
+        val callback = onDismissCallback
+        onDismissCallback = null
+        callback?.invoke()
     }
 }
 
@@ -334,9 +338,23 @@ private fun ExpandedNavigation(
             )
         },
         content = {
+            val surfaceColor = MiuixTheme.colorScheme.surface
+            val backdrop = rememberLayerBackdrop {
+                drawRect(surfaceColor)
+                drawContent()
+            }
             Box(modifier = Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalScaffoldPadding provides PaddingValues(0.dp)) {
-                    content(PaddingValues())
+                CompositionLocalProvider(
+                    LocalScaffoldPadding provides PaddingValues(0.dp),
+                    LocalPageBackdrop provides backdrop,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                    ) {
+                        content(PaddingValues())
+                    }
                 }
                 MiuixPopupUtils.MiuixPopupHost()
             }

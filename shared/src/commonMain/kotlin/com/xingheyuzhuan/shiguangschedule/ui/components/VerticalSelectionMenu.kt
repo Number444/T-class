@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -62,6 +63,8 @@ fun <T> VerticalSelectionMenu(
     val hostState = LocalGlassDropdownHost.current
     val ownerToken = remember { Any() }
     var anchorBounds by remember { mutableStateOf(Rect.Zero) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val stableDismiss = remember { { currentOnDismiss() } }
 
     // 采集父容器（锚点）在窗口中的精确边界
     Box(
@@ -79,7 +82,7 @@ fun <T> VerticalSelectionMenu(
                 hostState.open(
                     owner = ownerToken,
                     bounds = anchorBounds,
-                    onDismiss = onDismiss,
+                    onDismiss = stableDismiss,
                 ) {
                     val scrollState = rememberScrollState()
                     var selectedItemTop by remember { mutableIntStateOf(-1) }
@@ -101,7 +104,7 @@ fun <T> VerticalSelectionMenu(
                                 onClick = {
                                     onConfirm(value)
                                     hostState.close(ownerToken)
-                                    onDismiss()
+                                    stableDismiss()
                                 },
                                 modifier = Modifier.onGloballyPositioned { coordinates ->
                                     if (isSelected) {

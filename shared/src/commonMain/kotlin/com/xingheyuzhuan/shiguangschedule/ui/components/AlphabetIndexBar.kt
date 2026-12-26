@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,15 +45,14 @@ fun AlphabetIndexBar(
     if (initials.isEmpty()) return
 
     var barHeight by remember { mutableIntStateOf(0) }
+    val currentOnInitialSelected by rememberUpdatedState(onInitialSelected)
 
-    val handleSelection: (Float) -> Unit = { yPosition ->
-        if (barHeight > 0) {
-            // 手指纵坐标换算成字母下标
-            val index = (yPosition / barHeight * initials.size)
-                .toInt()
-                .coerceIn(0, initials.lastIndex)
-            onInitialSelected(initials[index])
-        }
+    fun resolveInitial(yPosition: Float): String? {
+        if (barHeight <= 0 || initials.isEmpty()) return null
+        val index = (yPosition / barHeight * initials.size)
+            .toInt()
+            .coerceIn(0, initials.lastIndex)
+        return initials[index]
     }
 
     Box(
@@ -69,11 +69,25 @@ fun AlphabetIndexBar(
                     barHeight = coordinates.size.height
                 }
                 .pointerInput(initials) {
-                    detectTapGestures { offset -> handleSelection(offset.y) }
+                    detectTapGestures { offset ->
+                        resolveInitial(offset.y)?.let { currentOnInitialSelected(it) }
+                    }
                 }
                 .pointerInput(initials) {
-                    detectDragGestures { change, _ ->
-                        handleSelection(change.position.y)
+                    var lastEmitted: String? = null
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            lastEmitted = resolveInitial(offset.y)?.also { currentOnInitialSelected(it) }
+                        },
+                        onDragEnd = { lastEmitted = null },
+                        onDragCancel = { lastEmitted = null },
+                    ) { change, _ ->
+                        change.consume()
+                        val next = resolveInitial(change.position.y)
+                        if (next != null && next != lastEmitted) {
+                            lastEmitted = next
+                            currentOnInitialSelected(next)
+                        }
                     }
                 },
             horizontalAlignment = Alignment.CenterHorizontally,

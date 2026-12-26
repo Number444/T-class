@@ -47,18 +47,25 @@ fun LocalTime.formatToHHmm(): String {
 /**
  * 根据当前系统时间与 TimeSlots 匹配计算当前属于第几节课
  */
-fun calculateCurrentSectionIndex(timeSlots: List<TimeSlot>): Int {
+fun calculateCurrentSectionIndex(
+    timeSlots: List<TimeSlot>,
+    now: LocalTime = getCurrentLocalTime()
+): Int {
     if (timeSlots.isEmpty()) return -1
-    val now = getCurrentLocalTime()
     val currentMinutes = now.hour * 60 + now.minute
 
     timeSlots.forEachIndexed { index, slot ->
-        val startParts = slot.startTime.split(":")
-        val endParts = slot.endTime.split(":")
+        val startParts = slot.startTime.trim().split(":")
+        val endParts = slot.endTime.trim().split(":")
 
         if (startParts.size == 2 && endParts.size == 2) {
-            val startMinutes = startParts[0].toInt() * 60 + startParts[1].toInt()
-            val endMinutes = endParts[0].toInt() * 60 + endParts[1].toInt()
+            val startHour = startParts[0].trim().toIntOrNull() ?: return@forEachIndexed
+            val startMin = startParts[1].trim().toIntOrNull() ?: return@forEachIndexed
+            val endHour = endParts[0].trim().toIntOrNull() ?: return@forEachIndexed
+            val endMin = endParts[1].trim().toIntOrNull() ?: return@forEachIndexed
+
+            val startMinutes = startHour * 60 + startMin
+            val endMinutes = endHour * 60 + endMin
 
             if (currentMinutes in startMinutes until endMinutes) {
                 return index + 1

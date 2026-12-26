@@ -9,6 +9,7 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
 import io.ktor.client.request.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -80,7 +81,8 @@ object ApiDateImporter {
             } else {
                 emptyMap()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
             emptyMap()
         }
     }
@@ -131,7 +133,8 @@ object ApiDateImporter {
             val currentSettings = appSettingsRepository.getAppSettings().first()
             val updatedSettings = currentSettings.copy(holidays = groupedHolidays)
             appSettingsRepository.insertOrUpdateAppSettings(updatedSettings)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
         }
     }
 

@@ -1,12 +1,13 @@
 package com.xingheyuzhuan.shiguangschedule.data.repository
 
-import androidx.room3.Transaction
+import androidx.room3.withWriteTransaction
 import com.xingheyuzhuan.shiguangschedule.data.db.main.Course
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfig
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTimeBinding
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseWeek
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseWeekDao
+import com.xingheyuzhuan.shiguangschedule.data.db.main.MainAppDatabase
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeSlot
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeSlotDao
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeTable
@@ -37,6 +38,7 @@ import kotlin.uuid.Uuid
 @OptIn(ExperimentalUuidApi::class)
 @Single
 class CourseConversionRepository(
+    private val database: MainAppDatabase,
     private val courseDao: CourseDao,
     private val courseWeekDao: CourseWeekDao,
     private val timeSlotDao: TimeSlotDao,
@@ -72,12 +74,12 @@ class CourseConversionRepository(
                 throw IllegalArgumentException("时间段编号不连续或未从1开始")
             }
 
-            if (!timeRegex.matches(slot.startTime) || !timeRegex.matches(slot.endTime)) {
+            if (!timeRegex.matches(slot.startTime.trim()) || !timeRegex.matches(slot.endTime.trim())) {
                 throw IllegalArgumentException("时间格式错误")
             }
 
-            val startMinutes = parseToMinutes(slot.startTime)
-            val endMinutes = parseToMinutes(slot.endTime)
+            val startMinutes = parseToMinutes(slot.startTime.trim())
+            val endMinutes = parseToMinutes(slot.endTime.trim())
 
             if (startMinutes >= endMinutes) {
                 throw IllegalArgumentException("开始时间必须早于结束时间")
@@ -97,10 +99,10 @@ class CourseConversionRepository(
     private fun validateCustomCourseTimeOrThrow(course: ImportCourseJsonModel) {
         if (!course.isCustomTime) return
 
-        val startTime = course.customStartTime
-        val endTime = course.customEndTime
+        val startTime = course.customStartTime?.trim()
+        val endTime = course.customEndTime?.trim()
 
-        if (startTime.isNullOrBlank() || endTime.isNullOrBlank()) {
+        if (startTime.isNullOrEmpty() || endTime.isNullOrEmpty()) {
             throw IllegalArgumentException("自定义时间不能为空")
         }
 
@@ -146,72 +148,83 @@ class CourseConversionRepository(
     /**
      * 导入指定课表的课程列表数据。
      */
-    @Transaction
     suspend fun importCourses(
         tableId: String,
         courses: List<ImportCourseJsonModel>
     ) {
-        courses.forEach { validateCustomCourseTimeOrThrow(it) }
+        courses.forEach {
+            if (it.name.isBlank()) {
+                throw IllegalArgumentException("课程名称不能为空")
+            }
+            if (it.day !in 1..7) {
+                throw IllegalArgumentException("课程星期必须在 1 到 7 之间")
+            }
+            if (!it.isCustomTime && it.startSection != null && it.endSection != null && it.startSection > it.endSection) {
+                throw IllegalArgumentException("课程起止节次不合法")
+            }
+            validateCustomCourseTimeOrThrow(it)
+        }
 
         val currentStyle = styleSettingsRepository.styleFlow.first()
         val colorSize = currentStyle.courseColorMaps.size
 
-        courseDao.deleteCoursesByTableId(tableId)
+        database.withWriteTransaction {
+            courseDao.deleteCoursesByTableId(tableId)
 
-        val courseEntities = ArrayList<Course>(courses.size)
-        val courseWeekEntities = mutableListOf<CourseWeek>()
+            val courseEntities = ArrayList<Course>(courses.size)
+            val courseWeekEntities = mutableListOf<CourseWeek>()
 
-        val nameToColorMap = mutableMapOf<String, Int>()
-        var colorOffset = if (colorSize > 0) Random.nextInt(colorSize) else 0
+            val nameToColorMap = mutableMapOf<String, Int>()
+            var colorOffset = if (colorSize > 0) Random.nextInt(colorSize) else 0
 
-        courses.forEach { jsonCourse ->
-            val courseId = Uuid.random().toString()
+            courses.forEach { jsonCourse ->
+                val courseId = Uuid.random().toString()
 
-            val courseIndex = getOrAssignColorByName(
-                jsonCourse = jsonCourse,
-                colorSize = colorSize,
-                nameToColorMap = nameToColorMap,
-                getNextAutoColor = {
-                    val next = if (colorSize > 0) colorOffset % colorSize else 0
-                    colorOffset++
-                    next
+                val courseIndex = getOrAssignColorByName(
+                    jsonCourse = jsonCourse,
+                    colorSize = colorSize,
+                    nameToColorMap = nameToColorMap,
+                    getNextAutoColor = {
+                        val next = if (colorSize > 0) colorOffset % colorSize else 0
+                        colorOffset++
+                        next
+                    }
+                )
+
+                courseEntities.add(
+                    Course(
+                        id = courseId,
+                        courseTableId = tableId,
+                        name = jsonCourse.name.trim(),
+                        teacher = jsonCourse.teacher.trim(),
+                        position = jsonCourse.position.trim(),
+                        day = jsonCourse.day,
+                        startSection = jsonCourse.startSection,
+                        endSection = jsonCourse.endSection,
+                        isCustomTime = jsonCourse.isCustomTime,
+                        customStartTime = jsonCourse.customStartTime?.trim(),
+                        customEndTime = jsonCourse.customEndTime?.trim(),
+                        colorInt = courseIndex,
+                        remark = jsonCourse.remark?.take(300),
+                        credit = jsonCourse.credit
+                    )
+                )
+
+                jsonCourse.weeks.filter { it > 0 }.distinct().forEach { week ->
+                    courseWeekEntities.add(
+                        CourseWeek(courseId = courseId, weekNumber = week)
+                    )
                 }
-            )
-
-            courseEntities.add(
-                Course(
-                    id = courseId,
-                    courseTableId = tableId,
-                    name = jsonCourse.name,
-                    teacher = jsonCourse.teacher,
-                    position = jsonCourse.position,
-                    day = jsonCourse.day,
-                    startSection = jsonCourse.startSection,
-                    endSection = jsonCourse.endSection,
-                    isCustomTime = jsonCourse.isCustomTime,
-                    customStartTime = jsonCourse.customStartTime,
-                    customEndTime = jsonCourse.customEndTime,
-                    colorInt = courseIndex,
-                    remark = jsonCourse.remark?.take(300),
-                    credit = jsonCourse.credit
-                )
-            )
-
-            jsonCourse.weeks.forEach { week ->
-                courseWeekEntities.add(
-                    CourseWeek(courseId = courseId, weekNumber = week)
-                )
             }
-        }
 
-        if (courseEntities.isNotEmpty()) courseDao.insertAll(courseEntities)
-        if (courseWeekEntities.isNotEmpty()) courseWeekDao.insertAll(courseWeekEntities)
+            if (courseEntities.isNotEmpty()) courseDao.insertAll(courseEntities)
+            if (courseWeekEntities.isNotEmpty()) courseWeekDao.insertAll(courseWeekEntities)
+        }
     }
 
     /**
      * 导入指定课表的专属作息表与预设时间段。
      */
-    @Transaction
     suspend fun importTimeSlots(
         tableId: String,
         timeSlots: List<TimeSlotJsonModel>,
@@ -220,39 +233,40 @@ class CourseConversionRepository(
     ) {
         validateTimeSlotsOrThrow(timeSlots)
 
-        val existingTimeTable = timeScheduleRepository.getTimeTableById(tableId).first()
-        val newClassDuration = defaultClassDuration ?: existingTimeTable?.defaultClassDuration ?: 45
-        val newBreakDuration = defaultBreakDuration ?: existingTimeTable?.defaultBreakDuration ?: 10
+        database.withWriteTransaction {
+            val existingTimeTable = timeScheduleRepository.getTimeTableById(tableId).first()
+            val newClassDuration = defaultClassDuration ?: existingTimeTable?.defaultClassDuration ?: 45
+            val newBreakDuration = defaultBreakDuration ?: existingTimeTable?.defaultBreakDuration ?: 10
 
-        val timeTableToSave = TimeTable(
-            id = tableId,
-            name = null,
-            createdAt = existingTimeTable?.createdAt ?: Clock.System.now().toEpochMilliseconds(),
-            defaultClassDuration = newClassDuration,
-            defaultBreakDuration = newBreakDuration
-        )
+            val timeTableToSave = TimeTable(
+                id = tableId,
+                name = null,
+                createdAt = existingTimeTable?.createdAt ?: Clock.System.now().toEpochMilliseconds(),
+                defaultClassDuration = newClassDuration,
+                defaultBreakDuration = newBreakDuration
+            )
 
-        if (timeSlots.isNotEmpty()) {
-            val timeSlotEntities = timeSlots.map { slot ->
-                TimeSlot(
-                    number = slot.number,
-                    startTime = slot.startTime,
-                    endTime = slot.endTime,
-                    timeTableId = tableId,
-                    alias = slot.alias?.take(5)
-                )
+            if (timeSlots.isNotEmpty()) {
+                val timeSlotEntities = timeSlots.map { slot ->
+                    TimeSlot(
+                        number = slot.number,
+                        startTime = slot.startTime.trim(),
+                        endTime = slot.endTime.trim(),
+                        timeTableId = tableId,
+                        alias = slot.alias?.trim()?.take(5)
+                    )
+                }
+                timeScheduleRepository.saveExclusiveTimeTable(timeTableToSave, timeSlotEntities)
+            } else {
+                val currentSlots = timeSlotDao.getTimeSlotsOnceByTimeTableId(tableId)
+                timeScheduleRepository.saveExclusiveTimeTable(timeTableToSave, currentSlots)
             }
-            timeScheduleRepository.saveExclusiveTimeTable(timeTableToSave, timeSlotEntities)
-        } else {
-            val currentSlots = timeSlotDao.getTimeSlotsOnceByTimeTableId(tableId)
-            timeScheduleRepository.saveExclusiveTimeTable(timeTableToSave, currentSlots)
         }
     }
 
     /**
      * 导入组合作息方案及按日期分布的公共作息规则。
      */
-    @Transaction
     suspend fun importComboSchedule(
         tableId: String,
         comboJson: ComboScheduleJsonModel?
@@ -266,83 +280,107 @@ class CourseConversionRepository(
             return
         }
 
-        comboJson.publicSchedules.forEach { validateTimeSlotsOrThrow(it.timeSlots) }
-
-        val comboId = Uuid.random().toString()
-        val tables = courseTableRepository.getAllCourseTables().first()
-        val currentTableName = tables.find { it.id == tableId }?.name
-        val comboName = comboJson.name?.ifBlank { null } ?: currentTableName ?: "导入课表"
-
-        val combo = TimeTableCombo(
-            id = comboId,
-            name = comboName,
-            baseTimeTableId = null,
-            createdAt = Clock.System.now().toEpochMilliseconds()
-        )
-
-        val comboRules = comboJson.publicSchedules.map { template ->
-            val targetTableId = Uuid.random().toString()
-            val publicTimeTable = TimeTable(
-                id = targetTableId,
-                name = template.name,
-                createdAt = Clock.System.now().toEpochMilliseconds(),
-                defaultClassDuration = template.defaultClassDuration,
-                defaultBreakDuration = template.defaultBreakDuration
-            )
-            val targetSlots = template.timeSlots.map { slotJson ->
-                TimeSlot(
-                    number = slotJson.number,
-                    startTime = slotJson.startTime,
-                    endTime = slotJson.endTime,
-                    timeTableId = targetTableId,
-                    alias = slotJson.alias?.take(5)
-                )
+        comboJson.publicSchedules.forEach { template ->
+            val startDate = runCatching { LocalDate.parse(template.startDate.trim()) }.getOrElse {
+                throw IllegalArgumentException("组合作息开始日期格式错误")
             }
-            timeScheduleRepository.savePublicTimeTable(publicTimeTable, targetSlots)
-
-            TimeTableComboRule(
-                id = Uuid.random().toString(),
-                comboId = comboId,
-                startDate = template.startDate,
-                endDate = template.endDate,
-                targetTimeTableId = targetTableId
-            )
+            val endDate = runCatching { LocalDate.parse(template.endDate.trim()) }.getOrElse {
+                throw IllegalArgumentException("组合作息结束日期格式错误")
+            }
+            if (startDate > endDate) {
+                throw IllegalArgumentException("组合作息开始日期不能晚于结束日期")
+            }
+            validateTimeSlotsOrThrow(template.timeSlots)
         }
 
-        timeScheduleRepository.saveTimeTableCombo(combo, comboRules)
-        timeScheduleRepository.bindCourseTableToTimeSchedule(
-            courseTableId = tableId,
-            targetType = CourseTimeBinding.TargetType.COMBO,
-            targetId = comboId
-        )
+        database.withWriteTransaction {
+            val comboId = Uuid.random().toString()
+            val tables = courseTableRepository.getAllCourseTables().first()
+            val currentTableName = tables.find { it.id == tableId }?.name
+            val comboName = comboJson.name?.ifBlank { null } ?: currentTableName ?: "导入课表"
+
+            val combo = TimeTableCombo(
+                id = comboId,
+                name = comboName,
+                baseTimeTableId = null,
+                createdAt = Clock.System.now().toEpochMilliseconds()
+            )
+
+            val comboRules = comboJson.publicSchedules.map { template ->
+                val targetTableId = Uuid.random().toString()
+                val publicTimeTable = TimeTable(
+                    id = targetTableId,
+                    name = template.name,
+                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                    defaultClassDuration = template.defaultClassDuration,
+                    defaultBreakDuration = template.defaultBreakDuration
+                )
+                val targetSlots = template.timeSlots.map { slotJson ->
+                    TimeSlot(
+                        number = slotJson.number,
+                        startTime = slotJson.startTime.trim(),
+                        endTime = slotJson.endTime.trim(),
+                        timeTableId = targetTableId,
+                        alias = slotJson.alias?.trim()?.take(5)
+                    )
+                }
+                timeScheduleRepository.savePublicTimeTable(publicTimeTable, targetSlots)
+
+                TimeTableComboRule(
+                    id = Uuid.random().toString(),
+                    comboId = comboId,
+                    startDate = template.startDate.trim(),
+                    endDate = template.endDate.trim(),
+                    targetTimeTableId = targetTableId
+                )
+            }
+
+            timeScheduleRepository.saveTimeTableCombo(combo, comboRules)
+            timeScheduleRepository.bindCourseTableToTimeSchedule(
+                courseTableId = tableId,
+                targetType = CourseTimeBinding.TargetType.COMBO,
+                targetId = comboId
+            )
+        }
     }
 
     /**
      * 导入课表学期配置，并同步更新基准作息时长。
      */
-    @Transaction
     suspend fun importCourseConfig(
         tableId: String,
         configJsonModel: CourseConfigJsonModel
     ) {
-        val currentConfig = appSettingsRepository.getCourseConfigOnce(tableId)
-        val updatedConfig = CourseTableConfig(
-            courseTableId = tableId,
-            showWeekends = currentConfig?.showWeekends ?: false,
-            semesterStartDate = configJsonModel.semesterStartDate,
-            semesterTotalWeeks = configJsonModel.semesterTotalWeeks,
-            firstDayOfWeek = configJsonModel.firstDayOfWeek
-        )
-        appSettingsRepository.insertOrUpdateCourseConfig(updatedConfig)
-
-        val existingTimeTable = timeScheduleRepository.getTimeTableById(tableId).first()
-        if (existingTimeTable != null) {
-            val updatedTimeTable = existingTimeTable.copy(
-                defaultClassDuration = configJsonModel.defaultClassDuration,
-                defaultBreakDuration = configJsonModel.defaultBreakDuration
+        database.withWriteTransaction {
+            val currentConfig = appSettingsRepository.getCourseConfigOnce(tableId)
+            val safeTotalWeeks = configJsonModel.semesterTotalWeeks.coerceIn(1, 52)
+            val safeFirstDay = configJsonModel.firstDayOfWeek.takeIf { it in 1..7 } ?: 1
+            val normalizedStartDate = configJsonModel.semesterStartDate
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.also {
+                    runCatching { LocalDate.parse(it) }.getOrElse {
+                        throw IllegalArgumentException("学期开始日期格式错误")
+                    }
+                }
+            val updatedConfig = CourseTableConfig(
+                courseTableId = tableId,
+                showWeekends = currentConfig?.showWeekends ?: false,
+                semesterStartDate = normalizedStartDate,
+                semesterTotalWeeks = safeTotalWeeks,
+                firstDayOfWeek = safeFirstDay
             )
-            val currentSlots = timeSlotDao.getTimeSlotsOnceByTimeTableId(tableId)
-            timeScheduleRepository.saveExclusiveTimeTable(updatedTimeTable, currentSlots)
+            appSettingsRepository.insertOrUpdateCourseConfig(updatedConfig)
+
+            val existingTimeTable = timeScheduleRepository.getTimeTableById(tableId).first()
+            if (existingTimeTable != null) {
+                val updatedTimeTable = existingTimeTable.copy(
+                    defaultClassDuration = configJsonModel.defaultClassDuration,
+                    defaultBreakDuration = configJsonModel.defaultBreakDuration
+                )
+                val currentSlots = timeSlotDao.getTimeSlotsOnceByTimeTableId(tableId)
+                timeScheduleRepository.saveExclusiveTimeTable(updatedTimeTable, currentSlots)
+            }
         }
     }
 
@@ -351,26 +389,27 @@ class CourseConversionRepository(
     /**
      * 组合调用基础子模块，从 JSON 模型完成课表全量数据的导入。
      */
-    @Transaction
     suspend fun importCourseTableFromJson(
         tableId: String,
         courseTableJsonModel: CourseTableImportModel
     ) {
-        importCourses(tableId, courseTableJsonModel.courses)
+        database.withWriteTransaction {
+            importCourses(tableId, courseTableJsonModel.courses)
 
-        val jsonTimeSlots = courseTableJsonModel.timeSlots
-        val configJson = courseTableJsonModel.config
-        importTimeSlots(
-            tableId = tableId,
-            timeSlots = jsonTimeSlots ?: emptyList(),
-            defaultClassDuration = configJson?.defaultClassDuration,
-            defaultBreakDuration = configJson?.defaultBreakDuration
-        )
+            val jsonTimeSlots = courseTableJsonModel.timeSlots
+            val configJson = courseTableJsonModel.config
+            importTimeSlots(
+                tableId = tableId,
+                timeSlots = jsonTimeSlots ?: emptyList(),
+                defaultClassDuration = configJson?.defaultClassDuration,
+                defaultBreakDuration = configJson?.defaultBreakDuration
+            )
 
-        importComboSchedule(tableId, courseTableJsonModel.comboSchedule)
+            importComboSchedule(tableId, courseTableJsonModel.comboSchedule)
 
-        if (configJson != null) {
-            importCourseConfig(tableId, configJson)
+            if (configJson != null) {
+                importCourseConfig(tableId, configJson)
+            }
         }
     }
 
@@ -385,7 +424,7 @@ class CourseConversionRepository(
 
         val exportCourses = coursesWithWeeks.map { courseWithWeeks ->
             val course = courseWithWeeks.course
-            val weeks = courseWithWeeks.weeks.map { it.weekNumber }
+            val weeks = courseWithWeeks.weeks.map { it.weekNumber }.sorted()
 
             ExportCourseJsonModel(
                 name = course.name,
@@ -446,9 +485,9 @@ class CourseConversionRepository(
                 )
             }
 
-            val rules = timeScheduleRepository.getComboRules(binding.targetId).first()
+            val rules = timeScheduleRepository.getComboRules(binding.targetId).first().sortedBy { it.startDate }
             val publicSchedulesExport = rules.map { rule ->
-                val targetSlots = timeSlotDao.getTimeSlotsByTimeTableId(rule.targetTimeTableId).first()
+                val targetSlots = timeSlotDao.getTimeSlotsByTimeTableId(rule.targetTimeTableId).first().sortedBy { it.number }
                 val targetTable = timeScheduleRepository.getTimeTableById(rule.targetTimeTableId).first()
 
                 PublicScheduleTemplateJsonModel(

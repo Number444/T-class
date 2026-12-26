@@ -9,6 +9,7 @@ import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeTableCombo
 import com.xingheyuzhuan.shiguangschedule.data.db.main.TimeTableComboRule
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.TimeScheduleRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -199,6 +200,7 @@ data class SingleScheduleEditUiState(
     val defaultClassDuration: Int = 45,
     val defaultBreakDuration: Int = 10,
     val isDataLoaded: Boolean = false,
+    val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val errorMsg: String? = null
 )
@@ -291,19 +293,21 @@ class SingleScheduleEditViewModel(
         breakDuration: Int,
         slots: List<TimeSlot>
     ) {
+        if (_uiState.value.isSaving || _uiState.value.isSaved) return
         viewModelScope.launch {
-            val currentCourseTableId = appSettingsRepository.getAppSettings().first().currentCourseTableId
-            val slotsToSave = slots.map { it.copy(timeTableId = currentTargetId) }
+            _uiState.update { it.copy(isSaving = true) }
+            try {
+                val currentCourseTableId = appSettingsRepository.getAppSettings().first().currentCourseTableId
+                val slotsToSave = slots.map { it.copy(timeTableId = currentTargetId) }
 
-            val timeTable = TimeTable(
-                id = currentTargetId,
-                name = if (isPublic) newName.trim().ifBlank { null } else null,
-                createdAt = Clock.System.now().toEpochMilliseconds(),
-                defaultClassDuration = classDuration,
-                defaultBreakDuration = breakDuration
-            )
+                val timeTable = TimeTable(
+                    id = currentTargetId,
+                    name = if (isPublic) newName.trim().ifBlank { null } else null,
+                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                    defaultClassDuration = classDuration,
+                    defaultBreakDuration = breakDuration
+                )
 
-            runCatching {
                 if (isPublic) {
                     timeScheduleRepository.savePublicTimeTable(timeTable, slotsToSave)
                 } else {
@@ -315,11 +319,11 @@ class SingleScheduleEditViewModel(
                         targetId = currentCourseTableId
                     )
                 }
-            }.onSuccess {
-                _uiState.update { it.copy(isSaved = true) }
-            }.onFailure { e ->
+                _uiState.update { it.copy(isSaving = false, isSaved = true) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 e.printStackTrace()
-                _uiState.update { it.copy(errorMsg = e.message ?: "保存失败，请重试") }
+                _uiState.update { it.copy(isSaving = false, errorMsg = e.message ?: "保存失败，请重试") }
             }
         }
     }
@@ -333,6 +337,7 @@ data class ComboScheduleEditUiState(
     val rules: List<TimeTableComboRule> = emptyList(),
     val availablePublicTables: List<TimeTable> = emptyList(),
     val isDataLoaded: Boolean = false,
+    val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val errorMsg: String? = null
 )
@@ -449,7 +454,9 @@ class ComboScheduleEditViewModel(
     }
 
     fun save() {
+        if (_uiState.value.isSaving || _uiState.value.isSaved) return
         viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true) }
             val state = uiState.value
 
             val combo = TimeTableCombo(
@@ -460,12 +467,12 @@ class ComboScheduleEditViewModel(
             )
             val rulesToSave = state.rules.map { t -> t.copy(comboId = currentComboId) }
 
-            runCatching {
+            try {
                 timeScheduleRepository.saveTimeTableCombo(combo, rulesToSave)
-            }.onSuccess {
-                _uiState.update { it.copy(isSaved = true) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(errorMsg = e.message) }
+                _uiState.update { it.copy(isSaving = false, isSaved = true) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { it.copy(isSaving = false, errorMsg = e.message) }
             }
         }
     }

@@ -18,17 +18,24 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.calculateCurrentSecti
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.formatToHHmm
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.getTodayLocalDate
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.util.startOfWeek
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -38,6 +45,7 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import org.koin.core.annotation.KoinViewModel
+import kotlin.math.roundToInt
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -84,7 +92,7 @@ class WeeklyScheduleViewModel(
         val tableId = settings.currentCourseTableId
         val today = getTodayLocalDate()
 
-        val firstDayOfWeekInt = config?.firstDayOfWeek ?: DayOfWeek.MONDAY.isoDayNumber
+        val firstDayOfWeekInt = config?.firstDayOfWeek?.takeIf { it in 1..7 } ?: DayOfWeek.MONDAY.isoDayNumber
         val firstDayOfWeek = DayOfWeek(firstDayOfWeekInt)
 
         val currentWeekStart = today.startOfWeek(firstDayOfWeek)
@@ -148,6 +156,17 @@ class WeeklyScheduleViewModel(
         }
     }.flatMapLatest { it }
 
+    private val wallpaperPathFlow = combine(
+        appSettingsFlow.map { it.backgroundImagePath }.distinctUntilChanged(),
+        _isDarkTheme
+    ) { _, isDark -> isDark }
+        .distinctUntilChanged()
+        .mapLatest { isDark ->
+            withContext(Dispatchers.IO) {
+                appSettingsRepository.getActiveWallpaperPath(isDark)
+            }
+        }
+
     init {
         viewModelScope.launch {
             val configAndTimeFlow = combine(
@@ -159,10 +178,12 @@ class WeeklyScheduleViewModel(
                 ScheduleConfigPackage(settings, config, style, mondayDate)
             }
 
-            combine(configAndTimeFlow, currentCoursesFlow, timeSlotsFlow, _isDarkTheme) { configPkg, cache, timeSlots, isDark ->
+            combine(configAndTimeFlow, currentCoursesFlow, timeSlotsFlow, wallpaperPathFlow) { configPkg, cache, timeSlots, wallpaperPath ->
                 val config = configPkg.config
-                val startDate = config?.semesterStartDate?.let { LocalDate.parse(it) }
-                val firstDayOfWeekInt = config?.firstDayOfWeek ?: DayOfWeek.MONDAY.isoDayNumber
+                val startDate = config?.semesterStartDate
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                val firstDayOfWeekInt = config?.firstDayOfWeek?.takeIf { it in 1..7 } ?: DayOfWeek.MONDAY.isoDayNumber
                 val totalWeeks = config?.semesterTotalWeeks ?: 20
                 val today = getTodayLocalDate()
 
@@ -187,8 +208,6 @@ class WeeklyScheduleViewModel(
                 val currentWeekCourses = cache[configPkg.mondayDate.toString()] ?: emptyList()
                 fixInvalidCourseColors(currentWeekCourses.flatMap { it.courses }, configPkg.style)
 
-                val wallpaperPath = appSettingsRepository.getActiveWallpaperPath(isDark)
-
                 val previousState = _uiState.value
 
                 WeeklyScheduleUiState(
@@ -197,7 +216,7 @@ class WeeklyScheduleViewModel(
                     showWeekends = config?.showWeekends ?: false,
                     totalWeeks = totalWeeks,
                     courseCache = cache,
-                    currentMergedCourses = cache[configPkg.mondayDate.toString()] ?: emptyList(),
+                    currentMergedCourses = currentWeekCourses,
                     timeSlots = timeSlots,
                     isSemesterSet = startDate != null,
                     semesterStartDate = startDate,
@@ -211,7 +230,9 @@ class WeeklyScheduleViewModel(
                     floatingSourceWeek = previousState.floatingSourceWeek,
                     wallpaperPath = wallpaperPath
                 )
-            }.collect { _uiState.value = it }
+            }
+                .flowOn(Dispatchers.Default)
+                .collect { _uiState.value = it }
         }
     }
 
@@ -226,6 +247,7 @@ class WeeklyScheduleViewModel(
     }
 
     private fun fixInvalidCourseColors(courses: List<CourseWithWeeks>, style: ScheduleGridStyle) {
+        if (style.courseColorMaps.isEmpty()) return
         val validRange = style.courseColorMaps.indices
         val invalidCourses = courses.filter { it.course.colorInt !in validRange }
         if (invalidCourses.isEmpty()) return
@@ -286,8 +308,17 @@ class WeeklyScheduleViewModel(
 
                 val updatedCourseForTime = if (mode == ScheduleModeProto.TIME_24H_MODE) {
                     val baseStartTime = gridScaleToTime(startSection, slots, mode)
-                    val origStart = LocalTime.parse(originalCourse.customStartTime ?: "08:00")
-                    val origEnd = LocalTime.parse(originalCourse.customEndTime ?: "09:00")
+                    val (origStart, origEnd) = if (originalCourse.isCustomTime) {
+                        val s = originalCourse.customStartTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime(8, 0)
+                        val e = originalCourse.customEndTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime(9, 0)
+                        s to e
+                    } else {
+                        val startSlot = slots.find { it.number == originalCourse.startSection }
+                        val endSlot = slots.find { it.number == originalCourse.endSection }
+                        val s = startSlot?.startTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime(8, 0)
+                        val e = endSlot?.endTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime(9, 0)
+                        s to e
+                    }
                     val originalDurationMinutes = ((origEnd.toSecondOfDay() - origStart.toSecondOfDay()) / 60).coerceAtLeast(1)
                     val newStartTime = baseStartTime
                     val startMinutesFromMidnight = newStartTime.hour * 60 + newStartTime.minute
@@ -317,8 +348,9 @@ class WeeklyScheduleViewModel(
                         endSection = finalEndSection.coerceIn(1, 24)
                     )
                 } else {
-                    val newStartSection = startSection.toInt().coerceIn(1, slots.size)
-                    val newEndSection = endSection.toInt().coerceIn(1, slots.size)
+                    if (slots.isEmpty()) return@launch
+                    val newStartSection = startSection.roundToInt().coerceIn(1, slots.size)
+                    val newEndSection = endSection.roundToInt().coerceIn(1, slots.size)
                     if (newStartSection > newEndSection) return@launch
 
                     originalCourse.copy(
@@ -357,6 +389,7 @@ class WeeklyScheduleViewModel(
                     courseTableRepository.upsertCourse(finalClonedCourse, listOf(targetWeek))
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 e.printStackTrace()
             } finally {
                 _uiState.update {
@@ -398,18 +431,22 @@ class WeeklyScheduleViewModel(
                 val updatedCourseForTime = if (mode == ScheduleModeProto.TIME_24H_MODE) {
                     val newStartTime = gridScaleToTime(startSection, slots, mode)
                     val newEndTime = gridScaleToTime(endSection, slots, mode)
+                    val calcStartSection = newStartTime.hour + 1
+                    val calcEndSection = if (newEndTime.minute > 0) newEndTime.hour + 1 else newEndTime.hour
+                    val safeEndSection = if (calcEndSection == 0) 24 else calcEndSection
 
                     originalCourse.copy(
                         day = targetDay,
                         isCustomTime = true,
                         customStartTime = newStartTime.formatToHHmm(),
                         customEndTime = newEndTime.formatToHHmm(),
-                        startSection = (startSection.toInt() + 1).coerceIn(1, 24),
-                        endSection = (endSection.toInt() + 1).coerceIn(1, 24)
+                        startSection = calcStartSection.coerceIn(1, 24),
+                        endSection = safeEndSection.coerceIn(calcStartSection.coerceIn(1, 24), 24)
                     )
                 } else {
-                    val newStartSection = (startSection.toInt() + 1).coerceIn(1, slots.size)
-                    val newEndSection = endSection.toInt().coerceIn(1, slots.size)
+                    if (slots.isEmpty()) return@launch
+                    val newStartSection = (startSection.roundToInt() + 1).coerceIn(1, slots.size)
+                    val newEndSection = endSection.roundToInt().coerceIn(1, slots.size)
                     if (newStartSection > newEndSection) return@launch
 
                     originalCourse.copy(
@@ -447,6 +484,7 @@ class WeeklyScheduleViewModel(
                     courseTableRepository.upsertCourse(finalClonedCourse, listOf(currentWeek))
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 e.printStackTrace()
             } finally {
                 onComplete()

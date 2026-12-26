@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -19,19 +20,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,13 +45,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xingheyuzhuan.shiguangschedule.Destination
 import com.xingheyuzhuan.shiguangschedule.data.model.ScheduleGridStyle
@@ -53,8 +66,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.components.LocalScaffoldPadding
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.CourseDetailBottomSheet
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
 import com.xingheyuzhuan.shiguangschedule.ui.theme.LocalIsDarkTheme
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
@@ -94,15 +106,14 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Clock
 
-private const val DEFAULT_TIME_ZERO = "00:00"
 private const val EMPTY_TIME_PLACEHOLDER = "--:--"
 private const val DEFAULT_DAYS_ZERO = "0"
-private const val DEFAULT_OVERDUE_DAYS = 1
 
 @Composable
 fun TodayScheduleScreen(
     onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
+    isActiveTab: Boolean = true,
     viewModel: TodayScheduleViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -115,6 +126,58 @@ fun TodayScheduleScreen(
         drawContent()
     }
     var selectedBlockForDetail by remember { mutableStateOf<MergedCourseBlock?>(null) }
+    var currentTime by remember {
+        mutableStateOf(Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshDate()
+                currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(isActiveTab) {
+        if (isActiveTab) {
+            viewModel.refreshDate()
+            currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+            val msUntilNextMinute = ((60 - now.second) * 1000L - now.nanosecond / 1_000_000L).coerceIn(1000L, 60_000L)
+            delay(msUntilNextMinute)
+            viewModel.refreshDate()
+            currentTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
+        }
+    }
+
+    val onCourseClickCallback: (CourseDisplayModel) -> Unit = remember(onNavigate) {
+        { model ->
+            val cw = model.courseWithWeeks
+            if (cw != null) {
+                selectedBlockForDetail = MergedCourseBlock(
+                    day = cw.course.day,
+                    startSection = (cw.course.startSection ?: 1).toFloat(),
+                    endSection = (cw.course.endSection ?: 1).toFloat(),
+                    courses = listOf(cw),
+                    clusterCourses = listOf(cw)
+                )
+            } else {
+                onNavigate(Destination.AddEditCourse(courseId = model.course.id))
+            }
+        }
+    }
+    val onNavigateToSettingsCallback: () -> Unit = remember(onNavigate) {
+        { onNavigate(Destination.Settings) }
+    }
 
     MiuixScaffold(
         containerColor = surfaceColor,
@@ -133,6 +196,7 @@ fun TodayScheduleScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .layerBackdrop(backdrop)
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
@@ -148,25 +212,13 @@ fun TodayScheduleScreen(
                     state = state,
                     gridStyle = gridStyle,
                     isDark = isDark,
+                    currentTime = currentTime,
                     innerPadding = innerPadding,
                     modifier = Modifier
                         .layerBackdrop(backdrop)
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    onCourseClick = { model ->
-                        val cw = model.courseWithWeeks
-                        if (cw != null) {
-                            selectedBlockForDetail = MergedCourseBlock(
-                                day = cw.course.day,
-                                startSection = (cw.course.startSection ?: 1).toFloat(),
-                                endSection = (cw.course.endSection ?: 1).toFloat(),
-                                courses = listOf(cw),
-                                clusterCourses = listOf(cw)
-                            )
-                        } else {
-                            onNavigate(Destination.AddEditCourse(courseId = model.course.id))
-                        }
-                    },
-                    onNavigateToSettings = { onNavigate(Destination.Settings) }
+                    onCourseClick = onCourseClickCallback,
+                    onNavigateToSettings = onNavigateToSettingsCallback
                 )
             }
         }
@@ -189,27 +241,14 @@ fun TodayContent(
     state: TodayUiState.Success,
     gridStyle: ScheduleGridStyle,
     isDark: Boolean,
+    currentTime: LocalTime = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time },
     innerPadding: PaddingValues = PaddingValues(),
     modifier: Modifier = Modifier,
     onCourseClick: ((CourseDisplayModel) -> Unit)? = null,
     onNavigateToSettings: (() -> Unit)? = null
 ) {
-    val currentTime = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time }
-
     val targetScrollIndex = remember(state.courses, currentTime) {
-        val firstActiveIndex = state.courses.indexOfFirst { model ->
-            try {
-                LocalTime.parse(model.endTime ?: DEFAULT_TIME_ZERO) >= currentTime
-            } catch (e: Exception) {
-                true
-            }
-        }
-
-        if (firstActiveIndex == -1) {
-            (state.courses.size - 1).coerceAtLeast(0)
-        } else {
-            firstActiveIndex
-        }
+        findTargetScrollIndex(state.courses, currentTime)
     }
 
     val scrollState = rememberLazyListState(
@@ -240,17 +279,12 @@ fun TodayContent(
         }
 
         val overdueDays = remember(state.today, state.startDate, state.firstDayOfWeek, state.totalWeeks) {
-            if (state.startDate != null) {
-                val targetDayOfWeek = DayOfWeek(state.firstDayOfWeek)
-                val daysShift = (state.startDate.dayOfWeek.ordinal - targetDayOfWeek.ordinal + 7) % 7
-                val firstWeekStart = LocalDate.fromEpochDays(state.startDate.toEpochDays() - daysShift)
-                val semesterEndDate = LocalDate.fromEpochDays(
-                    firstWeekStart.toEpochDays() + (state.totalWeeks * 7) - 1
-                )
-                semesterEndDate.daysUntil(state.today).coerceAtLeast(DEFAULT_OVERDUE_DAYS)
-            } else {
-                DEFAULT_OVERDUE_DAYS
-            }
+            calculateOverdueDays(
+                today = state.today,
+                startDate = state.startDate,
+                firstDayOfWeek = state.firstDayOfWeek,
+                totalWeeks = state.totalWeeks
+            )
         }
 
         val subTitle = when (state.status) {
@@ -289,6 +323,8 @@ fun TodayContent(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -298,7 +334,7 @@ fun TodayContent(
                     .background(badgeContainerColor)
                     .then(
                         if (state.status == TodayStatus.NoSemesterConfig && onNavigateToSettings != null) {
-                            Modifier.clickable(onClick = onNavigateToSettings)
+                            Modifier.clickable(role = Role.Button, onClick = onNavigateToSettings)
                         } else {
                             Modifier
                         }
@@ -309,7 +345,9 @@ fun TodayContent(
                     text = subTitle,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = badgeTextColor
+                    color = badgeTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -317,13 +355,17 @@ fun TodayContent(
         Spacer(modifier = Modifier.height(6.dp))
 
         val scaffoldPadding = LocalScaffoldPadding.current
-        val bottomClearance = scaffoldPadding.calculateBottomPadding() +
-            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
+        val navBarBottom = WindowInsets.navigationBars
+            .only(WindowInsetsSides.Bottom)
+            .asPaddingValues()
+            .calculateBottomPadding()
+        val bottomClearance = maxOf(scaffoldPadding.calculateBottomPadding(), navBarBottom) + 16.dp
 
         if (state.courses.isEmpty()) {
             EmptyStateView(
                 status = state.status,
                 subTitle = subTitle,
+                holidayName = state.holidayName,
                 bottomPadding = bottomClearance,
                 onNavigateToSettings = onNavigateToSettings
             )
@@ -338,6 +380,9 @@ fun TodayContent(
                     items = state.courses,
                     key = { _, model -> model.course.id }
                 ) { index, model ->
+                    val itemClick = remember(model, onCourseClick) {
+                        onCourseClick?.let { callback -> { callback(model) } }
+                    }
                     CourseTimelineItem(
                         model = model,
                         gridStyle = gridStyle,
@@ -345,7 +390,7 @@ fun TodayContent(
                         currentTime = currentTime,
                         isFirst = index == 0,
                         isLast = index == state.courses.lastIndex,
-                        onClick = onCourseClick?.let { callback -> { callback(model) } }
+                        onClick = itemClick
                     )
                 }
             }
@@ -364,25 +409,21 @@ fun CourseTimelineItem(
     onClick: (() -> Unit)? = null
 ) {
     val (isFinished, isOngoing) = remember(model.startTime, model.endTime, currentTime) {
-        val parsedStart = try {
-            model.startTime?.let { LocalTime.parse(it) }
-        } catch (e: Exception) {
-            null
-        }
-        val parsedEnd = try {
-            model.endTime?.let { LocalTime.parse(it) }
-        } catch (e: Exception) {
-            null
-        }
-        val finished = parsedEnd != null && parsedEnd < currentTime
-        val ongoing = parsedStart != null && parsedEnd != null && currentTime in parsedStart..parsedEnd
-        finished to ongoing
+        evaluateCourseTimeState(model.startTime, model.endTime, currentTime)
     }
 
     val colorPair = gridStyle.courseColorMaps.getOrElse(model.course.colorInt) {
         ScheduleGridStyle.DEFAULT_COLOR_MAPS[0]
     }
     val themeColor = if (isDark) colorPair.dark else colorPair.light
+    val isLightCardBg = themeColor.luminance() > 0.45f
+    val cardTextColor = if (isLightCardBg == !isDark) {
+        MiuixTheme.colorScheme.onSurface
+    } else if (isLightCardBg) {
+        Color(0xFF1C1C1E)
+    } else {
+        Color(0xFFF5F5F7)
+    }
     val cardShape = RoundedCornerShape(18.dp)
     val railColor = MiuixTheme.colorScheme.dividerLine
     val dotColor = when {
@@ -407,14 +448,21 @@ fun CourseTimelineItem(
                 text = model.startTime ?: EMPTY_TIME_PLACEHOLDER,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 16.sp,
+                    fontFeatureSettings = "tnum",
                     textDecoration = if (isFinished) TextDecoration.LineThrough else null
                 ),
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
                 color = if (isOngoing) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onBackground
             )
             Text(
                 text = model.endTime ?: EMPTY_TIME_PLACEHOLDER,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFeatureSettings = "tnum"
+                ),
+                maxLines = 1,
+                softWrap = false,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         }
@@ -485,7 +533,7 @@ fun CourseTimelineItem(
                             textDecoration = if (isFinished) TextDecoration.LineThrough else null
                         ),
                         fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onSurface,
+                        color = cardTextColor,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -493,7 +541,7 @@ fun CourseTimelineItem(
                         Text(
                             text = stringResource(Res.string.course_position_prefix, model.course.position),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                            color = cardTextColor.copy(alpha = 0.78f),
                             modifier = Modifier.padding(top = 1.dp)
                         )
                     }
@@ -502,7 +550,7 @@ fun CourseTimelineItem(
                         Text(
                             text = stringResource(Res.string.course_teacher_prefix, model.course.teacher),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                            color = cardTextColor.copy(alpha = 0.78f)
                         )
                     }
 
@@ -517,7 +565,7 @@ fun CourseTimelineItem(
                         Text(
                             text = "$creditLabel: $creditValStr",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                            color = cardTextColor.copy(alpha = 0.78f)
                         )
                     }
                 }
@@ -555,6 +603,7 @@ fun CourseTimelineItem(
 private fun EmptyStateView(
     status: TodayStatus,
     subTitle: String,
+    holidayName: String?,
     bottomPadding: androidx.compose.ui.unit.Dp,
     onNavigateToSettings: (() -> Unit)?
 ) {
@@ -566,6 +615,7 @@ private fun EmptyStateView(
     ) {
         Column(
             modifier = Modifier
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -584,9 +634,10 @@ private fun EmptyStateView(
                     modifier = Modifier.size(26.dp)
                 )
             }
-            val titleText = when (status) {
-                TodayStatus.NoSemesterConfig -> stringResource(Res.string.title_semester_not_set)
-                TodayStatus.Vacation -> stringResource(Res.string.title_vacation)
+            val isScheduledHoliday = status == TodayStatus.Normal && !holidayName.isNullOrBlank()
+            val titleText = when {
+                status == TodayStatus.NoSemesterConfig -> stringResource(Res.string.title_semester_not_set)
+                status == TodayStatus.Vacation || isScheduledHoliday -> stringResource(Res.string.title_vacation)
                 else -> stringResource(Res.string.text_no_courses_today)
             }
             Text(
@@ -601,7 +652,7 @@ private fun EmptyStateView(
                         .padding(top = 4.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(MiuixTheme.colorScheme.primary)
-                        .clickable(onClick = onNavigateToSettings)
+                        .clickable(role = Role.Button, onClick = onNavigateToSettings)
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -619,6 +670,12 @@ private fun EmptyStateView(
                         modifier = Modifier.size(18.dp)
                     )
                 }
+            } else if (isScheduledHoliday) {
+                Text(
+                    text = holidayName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
             } else if (status == TodayStatus.Vacation || status == TodayStatus.SemesterEnded) {
                 Text(
                     text = subTitle,

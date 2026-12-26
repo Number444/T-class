@@ -9,6 +9,7 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
@@ -74,6 +75,7 @@ class WebDavClient(
             }
             return true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             return false
         }
     }
@@ -103,6 +105,7 @@ class WebDavClient(
             }
             response.status.isSuccess()
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             false
         }
     }
@@ -130,6 +133,7 @@ class WebDavClient(
                 false
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             false
         }
     }

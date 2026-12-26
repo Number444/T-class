@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseConversionRepository
 import com.xingheyuzhuan.shiguangschedule.data.repository.CourseTableRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,6 +73,7 @@ class AiCourseImportViewModel(
     }
 
     fun importToExistingTable(tableId: String) {
+        if (_uiState.value.isImporting) return
         val preview = _uiState.value.preview ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isImporting = true, resultMessage = null) }
@@ -81,10 +83,11 @@ class AiCourseImportViewModel(
                     it.copy(
                         isImporting = false,
                         isImportSuccess = true,
-                        resultMessage = "已成功导入 ${preview.courseCount} 门课程",
+                        resultMessage = "已成功导入 ${preview.uniqueCourseCount} 门课程（${preview.courseCount} 条排课）",
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.update {
                     it.copy(
                         isImporting = false,
@@ -97,6 +100,7 @@ class AiCourseImportViewModel(
     }
 
     fun createTableAndImport(tableName: String) {
+        if (_uiState.value.isImporting) return
         val trimmed = tableName.trim()
         val preview = _uiState.value.preview ?: return
         if (trimmed.isEmpty()) return
@@ -114,10 +118,11 @@ class AiCourseImportViewModel(
                     it.copy(
                         isImporting = false,
                         isImportSuccess = true,
-                        resultMessage = "已新建课表「$trimmed」并导入 ${preview.courseCount} 门课程",
+                        resultMessage = "已新建课表「$trimmed」并导入 ${preview.uniqueCourseCount} 门课程（${preview.courseCount} 条排课）",
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.update {
                     it.copy(
                         isImporting = false,

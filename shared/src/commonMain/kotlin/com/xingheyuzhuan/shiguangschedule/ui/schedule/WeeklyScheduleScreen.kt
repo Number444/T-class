@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,6 +70,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -199,11 +201,12 @@ private fun WeeklyScheduleContentLoaded(
     )
 
     LaunchedEffect(pagerState, uiState.firstDayOfWeek) {
+        val safeFirstDay = uiState.firstDayOfWeek.takeIf { it in 1..7 } ?: 1
         snapshotFlow { pagerState.currentPage }
             .distinctUntilChanged()
             .collect { pageIndex ->
                 val offsetWeeks = (pageIndex - INFINITE_PAGER_CENTER).toLong()
-                val firstDay = DayOfWeek(uiState.firstDayOfWeek)
+                val firstDay = DayOfWeek(safeFirstDay)
                 val thisMonday = today.startOfWeek(firstDay)
                 val targetMonday = thisMonday.plus(offsetWeeks * 7, DateTimeUnit.DAY)
                 viewModel.updatePagerDate(targetMonday)
@@ -340,6 +343,11 @@ private fun WeeklyScheduleContentLoaded(
                             GlassIconButton(
                                 onClick = {
                                     coroutineScope.launch {
+                                        val distance = INFINITE_PAGER_CENTER - pagerState.currentPage
+                                        if (kotlin.math.abs(distance) > 3) {
+                                            val preJump = INFINITE_PAGER_CENTER - if (distance > 0) 2 else -2
+                                            pagerState.scrollToPage(preJump)
+                                        }
                                         pagerState.animateScrollToPage(INFINITE_PAGER_CENTER)
                                     }
                                 },
@@ -383,7 +391,9 @@ private fun WeeklyScheduleContentLoaded(
                                 text = displayTitle,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = titleTextColor
+                                color = titleTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Icon(
                                 imageVector = vectorResource(Res.drawable.arrow_drop_down_24px),
@@ -462,6 +472,7 @@ private fun WeeklyScheduleContentLoaded(
             val currentUiState by rememberUpdatedState(uiState)
             val currentStyle by rememberUpdatedState(composedStyle)
             val currentFloatingDuration by rememberUpdatedState(floatingDuration)
+            var lastAddNavigateAtMs by remember { mutableLongStateOf(0L) }
 
             val gridActions = remember(viewModel, onNavigate, snackbarMsg, coroutineScope, snackbarHostState) {
                 object : ScheduleGridActions {
@@ -505,6 +516,9 @@ private fun WeeklyScheduleContentLoaded(
                             val isCurrentPageValid = currentWeek in 1..activeUiState.totalWeeks
 
                             if (isCurrentPageValid) {
+                                val nowMs = Clock.System.now().toEpochMilliseconds()
+                                if (nowMs - lastAddNavigateAtMs < 450L) return
+                                lastAddNavigateAtMs = nowMs
                                 coroutineScope.launch {
                                     val currentWeekSet = setOf(currentWeek)
                                     val presetData = if (activeStyle.scheduleMode == ScheduleModeProto.TIME_24H_MODE) {
@@ -625,7 +639,7 @@ private fun WeeklyScheduleContentLoaded(
 
                 val pageMondayDate = remember(pageIndex, uiState.firstDayOfWeek) {
                     val offsetWeeks = (pageIndex - INFINITE_PAGER_CENTER).toLong()
-                    val firstDay = DayOfWeek(uiState.firstDayOfWeek)
+                    val firstDay = DayOfWeek(uiState.firstDayOfWeek.takeIf { it in 1..7 } ?: 1)
                     today.startOfWeek(firstDay).plus(offsetWeeks * 7, DateTimeUnit.DAY)
                 }
 
@@ -642,9 +656,8 @@ private fun WeeklyScheduleContentLoaded(
                     }
                 }
 
-                val pageTodayIndex = remember(pageMondayDate) {
-                    val weekDates = (0..6).map { pageMondayDate.plus(it.toLong(), DateTimeUnit.DAY) }
-                    weekDates.indexOf(today)
+                val pageTodayIndex = remember(pageMondayDate, today) {
+                    (today.toEpochDays() - pageMondayDate.toEpochDays()).toInt().takeIf { it in 0..6 } ?: -1
                 }
 
                 val pageCourses = remember(uiState.courseCache, pageMondayDate) {
@@ -654,7 +667,7 @@ private fun WeeklyScheduleContentLoaded(
 
                 val pageWeekIndex = remember(pageMondayDate, uiState.semesterStartDate, uiState.firstDayOfWeek) {
                     val startDate = uiState.semesterStartDate ?: return@remember null
-                    val alignedStart = startDate.startOfWeek(DayOfWeek(uiState.firstDayOfWeek))
+                    val alignedStart = startDate.startOfWeek(DayOfWeek(uiState.firstDayOfWeek.takeIf { it in 1..7 } ?: 1))
                     ((pageMondayDate.toEpochDays() - alignedStart.toEpochDays()) / 7).toInt() + 1
                 }
                 val totalWeeks = uiState.totalWeeks
@@ -722,8 +735,14 @@ private fun WeeklyScheduleContentLoaded(
             onWeekSelected = { week ->
                 val currentWeekAtPage = uiState.weekIndexInPager ?: 1
                 val offset = week - currentWeekAtPage
+                val targetPage = (pagerState.currentPage + offset).coerceIn(0, Int.MAX_VALUE - 1)
+                val distance = targetPage - pagerState.currentPage
                 coroutineScope.launch {
-                    pagerState.animateScrollToPage((pagerState.currentPage + offset).coerceIn(0, Int.MAX_VALUE - 1))
+                    if (kotlin.math.abs(distance) > 3) {
+                        val preJump = (targetPage - if (distance > 0) 2 else -2).coerceIn(0, Int.MAX_VALUE - 1)
+                        pagerState.scrollToPage(preJump)
+                    }
+                    pagerState.animateScrollToPage(targetPage)
                 }
                 showWeekSelector = false
             },
@@ -749,8 +768,10 @@ private fun WeeklyScheduleContentLoaded(
             block = selectedBlockForDetail!!,
             onDismissRequest = { selectedBlockForDetail = null },
             onEditClick = { courseId ->
-                selectedBlockForDetail = null
-                onNavigate(Destination.AddEditCourse(courseId = courseId))
+                if (selectedBlockForDetail != null) {
+                    selectedBlockForDetail = null
+                    onNavigate(Destination.AddEditCourse(courseId = courseId))
+                }
             }
         )
     }

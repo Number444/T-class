@@ -29,7 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTable
 import com.xingheyuzhuan.shiguangschedule.ui.components.MiuixGlassDialog
@@ -305,6 +307,7 @@ fun CourseTableCard(
     MiuixCard(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onCardClick(tableInfo) },
         cornerRadius = 18.dp,
         colors = MiuixCardDefaults.defaultColors(
@@ -330,6 +333,9 @@ fun CourseTableCard(
                         text = tableInfo.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (isSelected) {
                         Box(
@@ -344,6 +350,7 @@ fun CourseTableCard(
                                 text = a11yCurrentTable,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MiuixTheme.colorScheme.primary,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -352,11 +359,15 @@ fun CourseTableCard(
                     text = idText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = createdAtText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Row(
@@ -366,6 +377,7 @@ fun CourseTableCard(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
                             shape = RoundedCornerShape(10.dp),
@@ -383,6 +395,7 @@ fun CourseTableCard(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             color = Color(0xFFE53935).copy(alpha = 0.10f),
                             shape = RoundedCornerShape(10.dp),

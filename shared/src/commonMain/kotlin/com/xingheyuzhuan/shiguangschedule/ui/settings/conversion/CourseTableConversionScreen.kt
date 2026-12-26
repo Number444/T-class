@@ -40,9 +40,14 @@ import com.xingheyuzhuan.shiguangschedule.ui.components.ShareDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.SettingsGroupCard
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsIcon
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsRow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okio.Buffer
 import okio.FileSystem
+import okio.Path.Companion.toPath
 import okio.SYSTEM
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -142,27 +147,38 @@ fun CourseTableConversionScreen(
                     val fileName = "shiguangschedule_$timestamp.json"
                     val bytes = event.jsonContent.encodeToByteArray()
 
-                    val shareTempDir = appStorage.cacheDir / "share_temp"
-                    val tempFilePath = shareTempDir / fileName
-                    FileSystem.SYSTEM.createDirectories(shareTempDir)
-                    FileSystem.SYSTEM.write(tempFilePath) {
-                        write(bytes)
+                    val tempFilePath = try {
+                        withContext(Dispatchers.IO) {
+                            val shareTempDir = appStorage.cacheDir / "share_temp"
+                            val path = shareTempDir / fileName
+                            FileSystem.SYSTEM.createDirectories(shareTempDir)
+                            FileSystem.SYSTEM.write(path) { write(bytes) }
+                            path.toString()
+                        }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        null
                     }
-                    pendingShareFilePath = tempFilePath.toString()
+                    pendingShareFilePath = tempFilePath
                     fileManager.exportFile(fileName, bytes)
                 }
                 is ConversionEvent.LaunchExportIcsFileCreator -> {
                     val timestamp = Clock.System.now().toEpochMilliseconds()
                     val fileName = "shiguangschedule_$timestamp.ics"
                     val bytes = event.icsContent.encodeToByteArray()
-                    val shareTempDir = appStorage.cacheDir / "share_temp"
-                    val tempFilePath = shareTempDir / fileName
-                    FileSystem.SYSTEM.createDirectories(shareTempDir)
-                    FileSystem.SYSTEM.write(tempFilePath) {
-                        write(bytes)
+                    val tempFilePath = try {
+                        withContext(Dispatchers.IO) {
+                            val shareTempDir = appStorage.cacheDir / "share_temp"
+                            val path = shareTempDir / fileName
+                            FileSystem.SYSTEM.createDirectories(shareTempDir)
+                            FileSystem.SYSTEM.write(path) { write(bytes) }
+                            path.toString()
+                        }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        null
                     }
-                    pendingShareFilePath = tempFilePath.toString()
-
+                    pendingShareFilePath = tempFilePath
                     fileManager.exportFile(fileName, bytes)
                 }
                 is ConversionEvent.ShowMessage -> {
@@ -299,6 +315,9 @@ fun CourseTableConversionScreen(
             onDismiss = {
                 shareFilePath = null
                 pendingShareFilePath = null
+                coroutineScope.launch(Dispatchers.IO) {
+                    runCatching { FileSystem.SYSTEM.delete(path.toPath()) }
+                }
             }
         )
     }

@@ -3,6 +3,7 @@ package com.xingheyuzhuan.shiguangschedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -24,10 +25,11 @@ class NavigationState(
     fun toDecoratedEntries(
         entryProvider: (Destination) -> NavEntry<Destination>
     ): List<NavEntry<Destination>> {
-        val decorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator<Destination>(),
-            rememberViewModelStoreNavEntryDecorator<Destination>()
-        )
+        val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<Destination>()
+        val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<Destination>()
+        val decorators = remember(saveableDecorator, viewModelDecorator) {
+            listOf(saveableDecorator, viewModelDecorator)
+        }
         return rememberDecoratedNavEntries(
             backStack = backStack,
             entryDecorators = decorators,

@@ -48,7 +48,7 @@ object TinyNativeRenderer {
         }
         val remainingCourses = todayActiveCourses
             .filter { SoftGlassWidgetStyleHelper.isCourseNotEnded(it.end_time, now) }
-            .sortedBy { it.start_time }
+            .sortedBy { SoftGlassWidgetStyleHelper.parseTimeMinutesOrMax(it.start_time) }
 
         // 4. 根据当前周数与剩余课程分发视图状态
         if (currentWeek != null && remainingCourses.isNotEmpty()) {

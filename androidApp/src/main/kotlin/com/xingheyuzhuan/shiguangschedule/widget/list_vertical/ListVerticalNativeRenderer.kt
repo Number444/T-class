@@ -68,11 +68,11 @@ object ListVerticalNativeRenderer {
         val todayCourses = allCourses.filter { (it.date == todayStr || it.date.isBlank()) && !it.is_skipped }
         val todayRemaining = todayCourses
             .filter { SoftGlassWidgetStyleHelper.isCourseNotEnded(it.end_time, now) }
-            .sortedBy { it.start_time }
+            .sortedBy { SoftGlassWidgetStyleHelper.parseTimeMinutesOrMax(it.start_time) }
 
         val tomorrowCourses = allCourses
             .filter { it.date == tomorrowStr && !it.is_skipped }
-            .sortedBy { it.start_time }
+            .sortedBy { SoftGlassWidgetStyleHelper.parseTimeMinutesOrMax(it.start_time) }
 
         val weekDaysArray = context.resources.getStringArray(R.array.week_days_names)
         val dayOfWeekStr = weekDaysArray[today.dayOfWeek.value - 1]

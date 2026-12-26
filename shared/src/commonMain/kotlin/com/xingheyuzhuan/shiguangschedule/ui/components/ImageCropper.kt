@@ -181,7 +181,7 @@ fun ImageCropper(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) {
+                    .pointerInput(imageBitmap, cw, ch) {
                         detectTransformGestures { _, pan, zoom, _ ->
                             if (!isCropping) {
                                 val minScale = max(cropWidth / imageBitmap.width, cropHeight / imageBitmap.height)
@@ -256,10 +256,12 @@ fun ImageCropper(
                                 val imgStartX = (cw - imgW) / 2 + offset.x
                                 val imgStartY = (ch - imgH) / 2 + offset.y
 
-                                val srcLeft = max(0, ((cropRect.left - imgStartX) / scale).roundToInt())
-                                val srcTop = max(0, ((cropRect.top - imgStartY) / scale).roundToInt())
-                                val srcW = (cropWidth / scale).roundToInt()
-                                val srcH = (cropHeight / scale).roundToInt()
+                                val maxW = imageBitmap.width.coerceAtLeast(1)
+                                val maxH = imageBitmap.height.coerceAtLeast(1)
+                                val srcLeft = ((cropRect.left - imgStartX) / scale).roundToInt().coerceIn(0, maxW - 1)
+                                val srcTop = ((cropRect.top - imgStartY) / scale).roundToInt().coerceIn(0, maxH - 1)
+                                val srcW = (cropWidth / scale).roundToInt().coerceIn(1, maxW - srcLeft)
+                                val srcH = (cropHeight / scale).roundToInt().coerceIn(1, maxH - srcTop)
 
                                 val croppedBytes = cropImageBitmapNative(
                                     source = imageBitmap,

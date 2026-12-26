@@ -16,6 +16,7 @@ import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.ScheduleGridSty
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.components.ScheduleGridStyleComposed.Companion.toComposedStyle
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.MergedCourseBlock
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.model.WeeklyScheduleUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
@@ -187,6 +188,7 @@ class StyleSettingsViewModel(
             }
             appSettingsRepository.insertOrUpdateAppSettings(appSettings.copy(backgroundImagePath = newBgPath))
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             e.printStackTrace()
         }
     }
@@ -195,6 +197,10 @@ class StyleSettingsViewModel(
      * 移除指定模式下的壁纸（深色或浅色独立清除）
      */
     fun removeWallpaper(isDark: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        removeWallpaperInternal(isDark)
+    }
+
+    private suspend fun removeWallpaperInternal(isDark: Boolean) {
         try {
             val appSettings = appSettingsRepository.getAppSettingsOnce()
 
@@ -220,6 +226,7 @@ class StyleSettingsViewModel(
             }
             appSettingsRepository.insertOrUpdateAppSettings(appSettings.copy(backgroundImagePath = newBgPath))
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             e.printStackTrace()
         }
     }
@@ -228,8 +235,8 @@ class StyleSettingsViewModel(
      * 同时移除浅色和深色所有壁纸
      */
     fun removeAllWallpapers() = viewModelScope.launch(Dispatchers.IO) {
-        removeWallpaper(isDark = false)
-        removeWallpaper(isDark = true)
+        removeWallpaperInternal(isDark = false)
+        removeWallpaperInternal(isDark = true)
     }
 
     /**
@@ -252,7 +259,8 @@ class StyleSettingsViewModel(
         colorPersistJob = null
         _liveColorMapsOverride.value = null
         viewModelScope.launch(Dispatchers.IO) {
-            removeAllWallpapers()
+            removeWallpaperInternal(isDark = false)
+            removeWallpaperInternal(isDark = true)
             styleRepository.resetAllStyleSettings()
         }
     }
@@ -371,6 +379,7 @@ class StyleSettingsViewModel(
      * @param isDark 是否为深色模式下的颜色
      */
     fun updatePrimaryColor(index: Int, color: Color, isDark: Boolean) {
+        if (index < 0) return
         val baseList = _liveColorMapsOverride.value
             ?: styleState.value?.courseColorMaps
             ?: return

@@ -199,7 +199,7 @@ fun BackupScreen(
                         subtitle = stringResource(Res.string.desc_backup_data),
                         leading = { SettingsIcon(imageVector = vectorResource(Res.drawable.upload_24px)) },
                         trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) },
-                        enabled = !state.isBusy,
+                        enabled = !state.isBusy && !state.isTesting,
                         onClick = { showBackupTargetDialog = true }
                     )
                 }
@@ -209,7 +209,7 @@ fun BackupScreen(
                         subtitle = stringResource(Res.string.desc_restore_data),
                         leading = { SettingsIcon(imageVector = vectorResource(Res.drawable.download_24px)) },
                         trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) },
-                        enabled = !state.isBusy,
+                        enabled = !state.isBusy && !state.isTesting,
                         onClick = { showRestoreTargetDialog = true }
                     )
                 }
@@ -226,6 +226,7 @@ fun BackupScreen(
                         },
                         leading = { SettingsIcon(imageVector = vectorResource(Res.drawable.cloud_24px)) },
                         trailing = { SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px)) },
+                        enabled = !state.isBusy && !state.isTesting,
                         onClick = { showConfigDialog = true }
                     )
                 }
@@ -386,7 +387,7 @@ fun WebDavConfigDialog(
         title = stringResource(Res.string.dialog_title_config_webdav),
         confirmText = if (state.isTesting) stringResource(Res.string.title_loading)
         else stringResource(Res.string.action_confirm),
-        confirmEnabled = !state.isTesting,
+        confirmEnabled = !state.isTesting && BackupValidation.isValidWebDavUrl(inputUrl),
         onConfirm = { onSave(inputUrl, inputUsername, inputPassword, inputRootPath) },
         dismissText = stringResource(Res.string.action_reset),
         onDismissButtonClick = {

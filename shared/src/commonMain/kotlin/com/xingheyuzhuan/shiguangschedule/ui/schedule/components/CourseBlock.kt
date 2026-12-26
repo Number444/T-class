@@ -56,7 +56,9 @@ fun CourseBlock(
         val baseColorMap = style.courseColorMaps[index]
         if (isDarkTheme) baseColorMap.dark else baseColorMap.light
     }
-    val fallbackColorAdapted: Color = if (isDarkTheme) style.courseColorMaps.first().dark else style.courseColorMaps.first().light
+    val fallbackColorAdapted: Color = style.courseColorMaps.firstOrNull()?.let {
+        if (isDarkTheme) it.dark else it.light
+    } ?: MaterialTheme.colorScheme.primaryContainer
 
     val currentAlpha = if (isFloating) 0.95f else style.courseBlockAlpha
     val blockColor = (courseColorAdapted ?: fallbackColorAdapted).copy(alpha = currentAlpha)

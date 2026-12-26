@@ -199,19 +199,22 @@ fun QuickDeleteScreen(
                             if (uiState.selectedWeeks.isEmpty() || uiState.selectedDays.isEmpty()) {
                                 Text(
                                     text = stringResource(Res.string.quick_delete_filter_weeks_days_hint),
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             } else {
                                 val weeksContent = uiState.selectedWeeks.sorted().joinToString(", ")
                                 Text(
                                     text = stringResource(Res.string.label_weeks_format, weeksContent),
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MiuixTheme.colorScheme.onSurface,
                                 )
-                                val daysContent = uiState.selectedDays.sorted().joinToString("、") { weekDays[it - 1] }
+                                val daysContent = uiState.selectedDays.sorted()
+                                    .mapNotNull { weekDays.getOrNull(it - 1) }
+                                    .joinToString("、")
                                 Text(
                                     text = stringResource(Res.string.quick_delete_label_days_prefix, daysContent),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             }
                         }
@@ -254,8 +257,8 @@ fun QuickDeleteScreen(
                         Text(
                             text = dateText,
                             modifier = Modifier.weight(1f),
-                            color = if (uiState.startDate != null) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.outline
+                            color = if (uiState.startDate != null) MiuixTheme.colorScheme.onSurface
+                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                         if (uiState.startDate != null) {
                             IconButton(onClick = { viewModel.clearDateRange() }, modifier = Modifier.size(24.dp)) {
@@ -272,7 +275,7 @@ fun QuickDeleteScreen(
                 Text(
                     text = if (count > 0) stringResource(Res.string.hint_affected_count, count)
                     else stringResource(Res.string.hint_no_selection),
-                    color = if (count > 0) MaterialTheme.colorScheme.error else Color.Gray,
+                    color = if (count > 0) MaterialTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp)
@@ -355,7 +358,7 @@ fun FilterBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                (1..20).forEach { week ->
+                (1..uiState.totalWeeks).forEach { week ->
                     FilterChip(
                         selected = uiState.selectedWeeks.contains(week),
                         onClick = { viewModel.toggleWeek(week) },
@@ -502,7 +505,7 @@ fun DeletePreviewCard(
 
                 val weekText = stringResource(Res.string.title_current_week, targetWeek.toString())
 
-                val dayString = weekDays[course.day - 1]
+                val dayString = weekDays.getOrNull(course.day - 1) ?: ""
                 val detailsText = if (course.isCustomTime) {
                     stringResource(
                         Res.string.course_time_day_time_details_tweak,

@@ -10,6 +10,7 @@ import com.xingheyuzhuan.shiguangschedule.data.repository.BackupMeta
 import com.xingheyuzhuan.shiguangschedule.data.repository.BackupModule
 import com.xingheyuzhuan.shiguangschedule.data.repository.BackupRepository
 import com.xingheyuzhuan.shiguangschedule.tool.ZipUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +72,42 @@ sealed interface TestResult {
 }
 
 /**
+ * WebDAV 配置规范化与校验辅助工具。
+ */
+internal object BackupValidation {
+    fun isValidWebDavUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return false
+        val hasHttpScheme = trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        if (!hasHttpScheme) return false
+        val hostPart = trimmed.substringAfter("://").substringBefore('/')
+        return hostPart.isNotBlank() && !hostPart.any { it.isWhitespace() }
+    }
+
+    fun normalizeRootPath(rootPath: String): String {
+        val cleaned = rootPath.trim().trim('/')
+        return if (cleaned.isEmpty()) "ShiguangSchedule" else cleaned
+    }
+
+    fun normalizeWebDavConfig(
+        baseUrl: String,
+        username: String,
+        rawPassword: String,
+        cachedPassword: String?,
+        rootPath: String,
+    ): WebDavConfig {
+        val finalPassword = if (rawPassword.isEmpty()) cachedPassword ?: "" else rawPassword.trim()
+        return WebDavConfig(
+            baseUrl = baseUrl.trim(),
+            username = username.trim(),
+            password = finalPassword,
+            rootPath = normalizeRootPath(rootPath),
+        )
+    }
+}
+
+/**
  * 管理应用程序数据备份与恢复逻辑的 ViewModel
  *
  * 支持通过 WebDAV 进行云端备份/还原，以及通过 Okio 流进行本地 Zip 包的导出/导入。
@@ -115,16 +152,31 @@ class BackupViewModel(
      * @param rootPath 备份根路径
      */
     fun testWebDavConnection(baseUrl: String, username: String, pwd: String, rootPath: String) {
+        if (_uiState.value.isTesting || _uiState.value.isBusy) return
         viewModelScope.launch {
+            if (!BackupValidation.isValidWebDavUrl(baseUrl)) {
+                val errMsg = getString(Res.string.backup_err_connect_failed)
+                _uiState.update { it.copy(testResult = TestResult.Error(errMsg)) }
+                return@launch
+            }
             _uiState.update { it.copy(isTesting = true, testResult = TestResult.Idle) }
-            val finalPassword = if (pwd.isEmpty()) cachedConfig?.password ?: "" else pwd.trim()
-            val processedRootPath = rootPath.trim().removeSuffix("/")
-
-            val testConfig = WebDavConfig(baseUrl.trim(), username.trim(), finalPassword, processedRootPath)
+            val testConfig = BackupValidation.normalizeWebDavConfig(
+                baseUrl = baseUrl,
+                username = username,
+                rawPassword = pwd,
+                cachedPassword = cachedConfig?.password,
+                rootPath = rootPath,
+            )
             val testClient = apiConfigRepository.createWebDavClient(testConfig)
 
-            val isConnected = testClient?.ensureRootDirectoryExists() ?: false
-            testClient?.close()
+            val isConnected = try {
+                testClient?.ensureRootDirectoryExists() ?: false
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                false
+            } finally {
+                testClient?.close()
+            }
 
             if (isConnected) {
                 apiConfigRepository.saveWebDavConfig(testConfig)
@@ -152,6 +204,7 @@ class BackupViewModel(
      * 将全量应用数据打包并上传备份至 WebDAV 服务器
      */
     fun backupToWebDav() {
+        if (_uiState.value.isBusy || _uiState.value.isTesting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, testResult = TestResult.Idle) }
 
@@ -161,7 +214,15 @@ class BackupViewModel(
                 return@launch
             }
 
-            val backupPackage = backupRepository.createFullSoftwareBackup(BackupModule.entries)
+            val backupPackage = try {
+                backupRepository.createFullSoftwareBackup(BackupModule.entries)
+            } catch (e: Exception) {
+                if (e is CancellationException) {
+                    client.close()
+                    throw e
+                }
+                null
+            }
             if (backupPackage == null) {
                 client.close()
                 val errMsg = getString(Res.string.backup_err_empty)
@@ -170,11 +231,14 @@ class BackupViewModel(
             }
 
             val success = withContext(Dispatchers.IO) {
+                val tempPaths = mutableListOf<okio.Path>()
                 try {
                     val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY
+                    val prefix = "webdav_up_${Random.nextLong(100000, 999999)}_"
 
                     // 1. 生成并上传元数据 meta.json
-                    val metaPath = tempDir / "meta.json"
+                    val metaPath = tempDir / "${prefix}meta.json"
+                    tempPaths += metaPath
                     FileSystem.SYSTEM.write(metaPath) {
                         writeUtf8(Json.encodeToString(BackupMeta.serializer(), backupPackage.meta))
                     }
@@ -182,15 +246,23 @@ class BackupViewModel(
 
                     // 2. 逐模块生成并上传 cbor 数据文件
                     for ((key, bytes) in backupPackage.payloadMap) {
-                        val modulePath = tempDir / "$key.cbor"
+                        val modulePath = tempDir / "${prefix}$key.cbor"
+                        tempPaths += modulePath
                         FileSystem.SYSTEM.write(modulePath) {
                             write(bytes)
                         }
                         if (!client.uploadFile(modulePath, "$FIXED_BACKUP_DIR/$key.cbor")) return@withContext false
                     }
                     true
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     false
+                } finally {
+                    tempPaths.forEach { path ->
+                        runCatching {
+                            if (FileSystem.SYSTEM.exists(path)) FileSystem.SYSTEM.delete(path)
+                        }
+                    }
                 }
             }
 
@@ -209,6 +281,7 @@ class BackupViewModel(
      * 从 WebDAV 服务器拉取备份数据并恢复应用数据
      */
     fun restoreFromWebDav() {
+        if (_uiState.value.isBusy || _uiState.value.isTesting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, testResult = TestResult.Idle) }
 
@@ -219,9 +292,12 @@ class BackupViewModel(
             }
 
             val result = withContext(Dispatchers.IO) {
+                val tempPaths = mutableListOf<okio.Path>()
                 try {
                     val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY
-                    val metaPath = tempDir / "meta_restore.json"
+                    val prefix = "webdav_dn_${Random.nextLong(100000, 999999)}_"
+                    val metaPath = tempDir / "${prefix}meta_restore.json"
+                    tempPaths += metaPath
 
                     val corruptedMsg = getString(Res.string.backup_err_corrupted)
                     if (!client.downloadFile("$FIXED_BACKUP_DIR/meta.json", metaPath)) {
@@ -235,7 +311,8 @@ class BackupViewModel(
                     // 批量下载并校验各模块数据文件
                     val payloadMap = mutableMapOf<String, ByteArray>()
                     for (module in meta.modules) {
-                        val modulePath = tempDir / "${module.key}_restore.cbor"
+                        val modulePath = tempDir / "${prefix}${module.key}_restore.cbor"
+                        tempPaths += modulePath
                         if (client.downloadFile("$FIXED_BACKUP_DIR/${module.key}.cbor", modulePath)) {
                             val bytes = FileSystem.SYSTEM.read(modulePath) { readByteArray() }
                             payloadMap[module.key] = bytes
@@ -252,7 +329,14 @@ class BackupViewModel(
                     val packageObj = AppBackupPackage(safeMeta, payloadMap)
                     backupRepository.restoreFullSoftwareBackup(packageObj)
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     Result.failure(e)
+                } finally {
+                    tempPaths.forEach { path ->
+                        runCatching {
+                            if (FileSystem.SYSTEM.exists(path)) FileSystem.SYSTEM.delete(path)
+                        }
+                    }
                 }
             }
 
@@ -306,6 +390,7 @@ class BackupViewModel(
             _uiState.update { it.copy(isBusy = false, testResult = TestResult.Success) }
             true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             e.printStackTrace()
             val exportFailMsg = getString(Res.string.backup_err_local_export_failed)
             _uiState.update { it.copy(isBusy = false, testResult = TestResult.Error(exportFailMsg)) }
@@ -322,11 +407,10 @@ class BackupViewModel(
     suspend fun importFromLocalZip(source: BufferedSource): Boolean = withContext(Dispatchers.IO) {
         _uiState.update { it.copy(isBusy = true, testResult = TestResult.Idle) }
 
+        val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY
+        val randomSuffix = Random.nextLong(100000, 999999)
+        val tempZipPath = tempDir / "backup_import_$randomSuffix.zip"
         try {
-            val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY
-            val randomSuffix = Random.nextLong(100000, 999999)
-            val tempZipPath = tempDir / "backup_import_$randomSuffix.zip"
-
             // 将输入流转存为本地临时压缩包文件以便读取 ZipFS
             FileSystem.SYSTEM.sink(tempZipPath).buffer().use { sink ->
                 sink.writeAll(source)
@@ -354,9 +438,6 @@ class BackupViewModel(
                 }
             }
 
-            // 清理临时文件
-            FileSystem.SYSTEM.delete(tempZipPath)
-
             val corruptedMsg = getString(Res.string.backup_err_corrupted)
             val finalMeta = meta ?: throw Exception(corruptedMsg)
 
@@ -373,6 +454,7 @@ class BackupViewModel(
             _uiState.update { it.copy(isBusy = false, testResult = TestResult.Success) }
             true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             val errMsg = e.message ?: ""
             val failPrefix = getString(Res.string.backup_err_restore_failed_prefix, errMsg)
             _uiState.update {
@@ -382,6 +464,12 @@ class BackupViewModel(
                 )
             }
             false
+        } finally {
+            runCatching {
+                if (FileSystem.SYSTEM.exists(tempZipPath)) {
+                    FileSystem.SYSTEM.delete(tempZipPath)
+                }
+            }
         }
     }
 }
