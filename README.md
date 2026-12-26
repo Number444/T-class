@@ -3,7 +3,7 @@
 # T课程表（T-class）
 
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)
-![Version](https://img.shields.io/badge/Release-v0.2.2-0A84FF.svg)
+![Version](https://img.shields.io/badge/Release-v0.2.3-0A84FF.svg)
 ![Platform](https://img.shields.io/badge/Platform-Android_8.0%2B-3DDC84.svg)
 ![Host](https://img.shields.io/badge/CNB-Primary-FF6A00.svg)
 
@@ -65,9 +65,9 @@
 
 | 安装包 | 适用设备 | 最新版直链（CNB） |
 | :--- | :--- | :--- |
-| `T-class-v*-arm64-v8a-release.apk` | 绝大多数现代安卓手机（**推荐**） | [下载 arm64-v8a](https://cnb.cool/Number4444/T-class/-/releases/latest/download/T-class-v0.2.2-arm64-v8a-release.apk) |
-| `T-class-v*-armeabi-v7a-release.apk` | 旧款 32 位 ARM 安卓设备 | [下载 armeabi-v7a](https://cnb.cool/Number4444/T-class/-/releases/latest/download/T-class-v0.2.2-armeabi-v7a-release.apk) |
-| `T-class-v*-x86_64-release.apk` | 安卓模拟器 / x86_64 设备 | [下载 x86_64](https://cnb.cool/Number4444/T-class/-/releases/latest/download/T-class-v0.2.2-x86_64-release.apk) |
+| `T-class-v*-arm64-v8a-release.apk` | 绝大多数现代安卓手机（**推荐**） | [下载 arm64-v8a](https://cnb.cool/Number4444/T-class/-/releases/latest/download/T-class-v0.2.3-arm64-v8a-release.apk) |
+| `T-class-v*-armeabi-v7a-release.apk` | 旧款 32 位 ARM 安卓设备 | [下载 armeabi-v7a](https://cnb.cool/Number4444/T-class/-/releases/latest/download/T-class-v0.2.3-armeabi-v7a-release.apk) |
+| `T-class-v*-x86_64-release.apk` | 安卓模拟器 / x86_64 设备 | [下载 x86_64](https://cnb.cool/Number4444/T-class/-/releases/latest/download/T-class-v0.2.3-x86_64-release.apk) |
 | `SHA256SUMS.txt` | 安装包完整性校验清单 | [下载 SHA256SUMS](https://cnb.cool/Number4444/T-class/-/releases/latest/download/SHA256SUMS.txt) |
 
 - **系统要求**：Android 8.0 及以上（AGSL 实时玻璃模糊效果推荐 Android 13+）。

@@ -642,4 +642,17 @@
     <string name="toast_code_not_found">適配代碼不存在，請先更新學校倉庫</string>
     <string name="toast_push_success_format">已推送給 %1$d 個瀏覽器插件</string>
     <string name="toast_push_failed_format">推送失敗：%1$s</string>
+    <!-- 應用更新（CNB Release） -->
+    <string name="item_check_app_update">檢查更新</string>
+    <string name="desc_check_app_update_format">目前版本 v%1$s · 從 CNB 倉庫查找新版本</string>
+    <string name="desc_checking_app_update">正在從 CNB 倉庫檢查更新…</string>
+    <string name="dialog_update_available_title">發現新版本 v%1$s</string>
+    <string name="dialog_update_available_summary">目前版本 v%1$s → 最新版本 v%2$s</string>
+    <string name="dialog_update_up_to_date_title">已是最新版本</string>
+    <string name="dialog_update_up_to_date_summary">目前版本 v%1$s 已是 CNB 倉庫最新發佈版本。</string>
+    <string name="dialog_update_failed_title">檢查更新失敗</string>
+    <string name="dialog_update_failed_summary">無法從 CNB 倉庫取得最新版本資訊：%1$s</string>
+    <string name="action_go_download">前往下載</string>
+    <string name="action_retry_update">重試</string>
+    <string name="action_view_releases">查看發佈頁</string>
 </resources>

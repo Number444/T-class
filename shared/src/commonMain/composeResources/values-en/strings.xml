@@ -641,4 +641,17 @@
     <string name="toast_code_not_found">Adapter code not found, please update the school repository first</string>
     <string name="toast_push_success_format">Pushed to %1$d browser extension(s)</string>
     <string name="toast_push_failed_format">Push failed: %1$s</string>
+    <!-- App Update (CNB Release) -->
+    <string name="item_check_app_update">Check for Updates</string>
+    <string name="desc_check_app_update_format">Current v%1$s · Check CNB Releases</string>
+    <string name="desc_checking_app_update">Checking CNB Releases…</string>
+    <string name="dialog_update_available_title">Update Available: v%1$s</string>
+    <string name="dialog_update_available_summary">Current v%1$s → Latest v%2$s</string>
+    <string name="dialog_update_up_to_date_title">Up to Date</string>
+    <string name="dialog_update_up_to_date_summary">Current version v%1$s is the latest CNB release.</string>
+    <string name="dialog_update_failed_title">Update Check Failed</string>
+    <string name="dialog_update_failed_summary">Failed to fetch latest release from CNB: %1$s</string>
+    <string name="action_go_download">Download</string>
+    <string name="action_retry_update">Retry</string>
+    <string name="action_view_releases">View Releases</string>
 </resources>

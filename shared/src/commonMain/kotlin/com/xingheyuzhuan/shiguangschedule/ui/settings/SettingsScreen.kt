@@ -11,9 +11,13 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -40,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.Destination
 import com.xingheyuzhuan.shiguangschedule.data.di.TargetPlatform
@@ -60,14 +65,21 @@ import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.qualifier.named
 import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.action_cancel
 import shiguangschedule.shared.generated.resources.action_confirm
+import shiguangschedule.shared.generated.resources.action_go_download
+import shiguangschedule.shared.generated.resources.action_retry_update
+import shiguangschedule.shared.generated.resources.action_view_releases
 import shiguangschedule.shared.generated.resources.chevron_right_24px
 import shiguangschedule.shared.generated.resources.date_format_year_month_day
 import shiguangschedule.shared.generated.resources.day_of_week_monday
 import shiguangschedule.shared.generated.resources.day_of_week_sunday
+import shiguangschedule.shared.generated.resources.desc_check_app_update_format
+import shiguangschedule.shared.generated.resources.desc_checking_app_update
 import shiguangschedule.shared.generated.resources.desc_course_conversion
 import shiguangschedule.shared.generated.resources.desc_course_management
 import shiguangschedule.shared.generated.resources.desc_current_week_manual
@@ -82,9 +94,16 @@ import shiguangschedule.shared.generated.resources.desc_set_start_date
 import shiguangschedule.shared.generated.resources.desc_show_non_current_week
 import shiguangschedule.shared.generated.resources.desc_show_weekends
 import shiguangschedule.shared.generated.resources.desc_total_weeks
+import shiguangschedule.shared.generated.resources.dialog_update_available_summary
+import shiguangschedule.shared.generated.resources.dialog_update_available_title
+import shiguangschedule.shared.generated.resources.dialog_update_failed_summary
+import shiguangschedule.shared.generated.resources.dialog_update_failed_title
+import shiguangschedule.shared.generated.resources.dialog_update_up_to_date_summary
+import shiguangschedule.shared.generated.resources.dialog_update_up_to_date_title
 import shiguangschedule.shared.generated.resources.expand_all_24px
 import shiguangschedule.shared.generated.resources.holiday_management_desc
 import shiguangschedule.shared.generated.resources.holiday_management_title
+import shiguangschedule.shared.generated.resources.item_check_app_update
 import shiguangschedule.shared.generated.resources.item_course_conversion
 import shiguangschedule.shared.generated.resources.item_course_management
 import shiguangschedule.shared.generated.resources.item_current_week
@@ -108,6 +127,7 @@ import shiguangschedule.shared.generated.resources.title_manage_course_tables
 import shiguangschedule.shared.generated.resources.title_schedule_management
 import shiguangschedule.shared.generated.resources.title_schedule_settings
 import shiguangschedule.shared.generated.resources.title_vacation
+import shiguangschedule.shared.generated.resources.update_24px
 
 private val SETTING_PADDING = 16.dp
 private val SECTION_SPACING = 16.dp
@@ -120,6 +140,9 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val updateCheckState by viewModel.updateCheckState.collectAsState()
+    val appVersionName: String = koinInject(named("AppVersionName"))
+    val uriHandler = LocalUriHandler.current
 
     val scrollBehavior = MiuixScrollBehavior()
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -204,7 +227,12 @@ fun SettingsScreen(
                     )
                 }
                 item {
-                    AdvancedSettingsSection(onNavigate = onNavigate)
+                    AdvancedSettingsSection(
+                        onNavigate = onNavigate,
+                        appVersionName = appVersionName,
+                        isCheckingUpdate = updateCheckState is AppUpdateCheckState.Checking,
+                        onCheckUpdateClick = { viewModel.checkForAppUpdate(appVersionName) },
+                    )
                 }
             }
 
@@ -238,6 +266,68 @@ fun SettingsScreen(
                         colors = miuixGlassDatePickerColors(),
                     )
                 }
+            }
+
+            when (val updateState = updateCheckState) {
+                is AppUpdateCheckState.Available -> {
+                    val info = updateState.info
+                    MiuixGlassDialog(
+                        onDismissRequest = viewModel::dismissUpdateCheckResult,
+                        title = stringResource(Res.string.dialog_update_available_title, info.latestVersion),
+                        summary = stringResource(
+                            Res.string.dialog_update_available_summary,
+                            info.currentVersion,
+                            info.latestVersion
+                        ),
+                        confirmText = stringResource(Res.string.action_go_download),
+                        onConfirm = {
+                            runCatching { uriHandler.openUri(info.releaseUrl) }
+                            viewModel.dismissUpdateCheckResult()
+                        },
+                        dismissText = stringResource(Res.string.action_cancel),
+                        onDismissButtonClick = viewModel::dismissUpdateCheckResult,
+                        content = if (info.releaseNotes.isNotBlank()) {
+                            {
+                                Text(
+                                    text = info.releaseNotes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 260.dp)
+                                        .verticalScroll(rememberScrollState())
+                                )
+                            }
+                        } else null
+                    )
+                }
+                is AppUpdateCheckState.UpToDate -> {
+                    val info = updateState.info
+                    MiuixGlassDialog(
+                        onDismissRequest = viewModel::dismissUpdateCheckResult,
+                        title = stringResource(Res.string.dialog_update_up_to_date_title),
+                        summary = stringResource(Res.string.dialog_update_up_to_date_summary, info.currentVersion),
+                        confirmText = stringResource(Res.string.action_confirm),
+                        onConfirm = viewModel::dismissUpdateCheckResult,
+                        dismissText = stringResource(Res.string.action_view_releases),
+                        onDismissButtonClick = {
+                            runCatching { uriHandler.openUri(info.releaseUrl) }
+                            viewModel.dismissUpdateCheckResult()
+                        },
+                    )
+                }
+                is AppUpdateCheckState.Error -> {
+                    MiuixGlassDialog(
+                        onDismissRequest = viewModel::dismissUpdateCheckResult,
+                        title = stringResource(Res.string.dialog_update_failed_title),
+                        summary = stringResource(Res.string.dialog_update_failed_summary, updateState.message),
+                        confirmText = stringResource(Res.string.action_retry_update),
+                        onConfirm = { viewModel.checkForAppUpdate(appVersionName) },
+                        dismissText = stringResource(Res.string.action_cancel),
+                        onDismissButtonClick = viewModel::dismissUpdateCheckResult,
+                    )
+                }
+                AppUpdateCheckState.Idle, AppUpdateCheckState.Checking -> Unit
             }
 
         }
@@ -456,7 +546,10 @@ private fun GeneralSettingsSection(
 @Composable
 private fun AdvancedSettingsSection(
     modifier: Modifier = Modifier,
-    onNavigate: (Destination) -> Unit
+    onNavigate: (Destination) -> Unit,
+    appVersionName: String,
+    isCheckingUpdate: Boolean,
+    onCheckUpdateClick: () -> Unit,
 ) {
     SettingsGroupCard(
         modifier = modifier,
@@ -537,6 +630,21 @@ private fun AdvancedSettingsSection(
                 onClick = { onNavigate(Destination.HolidayManagement) },
                 trailing = {
                     SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px))
+                }
+            )
+        }
+        item {
+            SettingsRow(
+                title = stringResource(Res.string.item_check_app_update),
+                subtitle = if (isCheckingUpdate) {
+                    stringResource(Res.string.desc_checking_app_update)
+                } else {
+                    stringResource(Res.string.desc_check_app_update_format, appVersionName)
+                },
+                enabled = !isCheckingUpdate,
+                onClick = onCheckUpdateClick,
+                trailing = {
+                    SettingsIcon(imageVector = vectorResource(Res.drawable.update_24px))
                 }
             )
         }

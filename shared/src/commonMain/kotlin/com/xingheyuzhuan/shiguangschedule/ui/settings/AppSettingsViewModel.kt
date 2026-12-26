@@ -4,14 +4,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.xingheyuzhuan.shiguangschedule.data.api.update.AppUpdateChecker
+import com.xingheyuzhuan.shiguangschedule.data.api.update.AppUpdateInfo
 import com.xingheyuzhuan.shiguangschedule.data.db.main.CourseTableConfig
 import com.xingheyuzhuan.shiguangschedule.data.model.AppSettingsModel
 import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
 import com.xingheyuzhuan.shiguangschedule.data.model.StartScreen
 import com.xingheyuzhuan.shiguangschedule.data.repository.AppSettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -24,6 +29,14 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+sealed interface AppUpdateCheckState {
+    data object Idle : AppUpdateCheckState
+    data object Checking : AppUpdateCheckState
+    data class Available(val info: AppUpdateInfo) : AppUpdateCheckState
+    data class UpToDate(val info: AppUpdateInfo) : AppUpdateCheckState
+    data class Error(val message: String) : AppUpdateCheckState
+}
 
 /**
  * 界面原子状态类：包含设置页渲染所需的全部数据包
@@ -220,6 +233,43 @@ class SettingsViewModel(
                 customPrimaryColor = currentSettings.customPrimaryColor.copy(dark = newColorArgb)
             )
             appSettingsRepository.insertOrUpdateAppSettings(updatedSettings)
+        }
+    }
+
+    private val _updateCheckState = MutableStateFlow<AppUpdateCheckState>(AppUpdateCheckState.Idle)
+    val updateCheckState: StateFlow<AppUpdateCheckState> = _updateCheckState.asStateFlow()
+
+    /**
+     * 检查 CNB 仓库最新 Release 更新
+     */
+    fun checkForAppUpdate(currentVersion: String) {
+        if (_updateCheckState.value is AppUpdateCheckState.Checking) return
+        viewModelScope.launch {
+            _updateCheckState.value = AppUpdateCheckState.Checking
+            try {
+                val result = AppUpdateChecker.checkLatestRelease(currentVersion)
+                result.fold(
+                    onSuccess = { info ->
+                        _updateCheckState.value = if (info.hasUpdate) {
+                            AppUpdateCheckState.Available(info)
+                        } else {
+                            AppUpdateCheckState.UpToDate(info)
+                        }
+                    },
+                    onFailure = { err ->
+                        _updateCheckState.value = AppUpdateCheckState.Error(err.message ?: "Unknown error")
+                    }
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _updateCheckState.value = AppUpdateCheckState.Error(e.message ?: "Unknown error")
+            }
+        }
+    }
+
+    fun dismissUpdateCheckResult() {
+        if (_updateCheckState.value !is AppUpdateCheckState.Checking) {
+            _updateCheckState.value = AppUpdateCheckState.Idle
         }
     }
 
