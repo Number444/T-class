@@ -102,6 +102,7 @@ fun ImageCropper(
                 )
                 onCropConfirmed(bytes)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 e.printStackTrace()
                 cropError = e.message ?: ""
             }
@@ -272,6 +273,7 @@ fun ImageCropper(
                                 )
                                 onCropConfirmed(croppedBytes)
                             } catch (e: Exception) {
+                                if (e is kotlinx.coroutines.CancellationException) throw e
                                 e.printStackTrace()
                                 cropError = e.message ?: ""
                             } finally {

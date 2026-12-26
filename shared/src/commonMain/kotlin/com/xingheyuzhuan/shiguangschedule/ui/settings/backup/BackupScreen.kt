@@ -137,7 +137,8 @@ fun BackupScreen(
                             // 将 ByteArray 转化为 Okio 的 Buffer/BufferedSource
                             val buffer = Buffer().write(bytes)
                             viewModel.importFromLocalZip(buffer)
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
                             snackbarHostState.showSnackbar(streamOpenFailedMsg)
                         }
                     }

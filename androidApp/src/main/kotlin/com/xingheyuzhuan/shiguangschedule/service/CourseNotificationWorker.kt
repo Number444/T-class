@@ -81,6 +81,7 @@ class CourseNotificationWorker(
 
             Result.success()
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             Log.e(TAG, "同步课程提醒失败", e)
             Result.failure()
         }

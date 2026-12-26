@@ -160,35 +160,38 @@ class BackupViewModel(
                 return@launch
             }
             _uiState.update { it.copy(isTesting = true, testResult = TestResult.Idle) }
-            val testConfig = BackupValidation.normalizeWebDavConfig(
-                baseUrl = baseUrl,
-                username = username,
-                rawPassword = pwd,
-                cachedPassword = cachedConfig?.password,
-                rootPath = rootPath,
-            )
-            val testClient = apiConfigRepository.createWebDavClient(testConfig)
+            try {
+                val testConfig = BackupValidation.normalizeWebDavConfig(
+                    baseUrl = baseUrl,
+                    username = username,
+                    rawPassword = pwd,
+                    cachedPassword = cachedConfig?.password,
+                    rootPath = rootPath,
+                )
+                val testClient = apiConfigRepository.createWebDavClient(testConfig)
 
-            val isConnected = try {
-                testClient?.ensureRootDirectoryExists() ?: false
+                val isConnected = try {
+                    testClient?.ensureRootDirectoryExists() ?: false
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    false
+                } finally {
+                    testClient?.close()
+                }
+
+                if (isConnected) {
+                    apiConfigRepository.saveWebDavConfig(testConfig)
+                    _uiState.update { it.copy(testResult = TestResult.Success) }
+                } else {
+                    val errMsg = getString(Res.string.backup_err_connect_failed)
+                    _uiState.update { it.copy(testResult = TestResult.Error(errMsg)) }
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                false
-            } finally {
-                testClient?.close()
-            }
-
-            if (isConnected) {
-                apiConfigRepository.saveWebDavConfig(testConfig)
-                _uiState.update { it.copy(isTesting = false, testResult = TestResult.Success) }
-            } else {
                 val errMsg = getString(Res.string.backup_err_connect_failed)
-                _uiState.update {
-                    it.copy(
-                        isTesting = false,
-                        testResult = TestResult.Error(errMsg)
-                    )
-                }
+                _uiState.update { it.copy(testResult = TestResult.Error(errMsg)) }
+            } finally {
+                _uiState.update { it.copy(isTesting = false) }
             }
         }
     }
@@ -359,16 +362,17 @@ class BackupViewModel(
      * @return 导出成功返回 `true`，失败或无数据返回 `false`
      */
     suspend fun exportToLocalZip(sink: BufferedSink): Boolean = withContext(Dispatchers.IO) {
+        if (_uiState.value.isBusy || _uiState.value.isTesting) return@withContext false
         _uiState.update { it.copy(isBusy = true, testResult = TestResult.Idle) }
 
-        val backupPackage = backupRepository.createFullSoftwareBackup(BackupModule.entries)
-        if (backupPackage == null) {
-            val emptyMsg = getString(Res.string.backup_err_empty)
-            _uiState.update { it.copy(isBusy = false, testResult = TestResult.Error(emptyMsg)) }
-            return@withContext false
-        }
-
         try {
+            val backupPackage = backupRepository.createFullSoftwareBackup(BackupModule.entries)
+            if (backupPackage == null) {
+                val emptyMsg = getString(Res.string.backup_err_empty)
+                _uiState.update { it.copy(testResult = TestResult.Error(emptyMsg)) }
+                return@withContext false
+            }
+
             val entries = mutableMapOf<String, ByteArray>()
             val metaJson = Json.encodeToString(BackupMeta.serializer(), backupPackage.meta)
             entries["meta.json"] = metaJson.encodeToByteArray()
@@ -380,21 +384,23 @@ class BackupViewModel(
             val zipBytes = ZipUtils.createZip(entries)
             if (zipBytes.isEmpty()) {
                 val exportFailMsg = getString(Res.string.backup_err_local_export_failed)
-                _uiState.update { it.copy(isBusy = false, testResult = TestResult.Error(exportFailMsg)) }
+                _uiState.update { it.copy(testResult = TestResult.Error(exportFailMsg)) }
                 return@withContext false
             }
 
             sink.write(zipBytes)
             sink.flush()
 
-            _uiState.update { it.copy(isBusy = false, testResult = TestResult.Success) }
+            _uiState.update { it.copy(testResult = TestResult.Success) }
             true
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             e.printStackTrace()
             val exportFailMsg = getString(Res.string.backup_err_local_export_failed)
-            _uiState.update { it.copy(isBusy = false, testResult = TestResult.Error(exportFailMsg)) }
+            _uiState.update { it.copy(testResult = TestResult.Error(exportFailMsg)) }
             false
+        } finally {
+            _uiState.update { it.copy(isBusy = false) }
         }
     }
 
@@ -405,6 +411,7 @@ class BackupViewModel(
      * @return 恢复成功返回 `true`，失败返回 `false`
      */
     suspend fun importFromLocalZip(source: BufferedSource): Boolean = withContext(Dispatchers.IO) {
+        if (_uiState.value.isBusy || _uiState.value.isTesting) return@withContext false
         _uiState.update { it.copy(isBusy = true, testResult = TestResult.Idle) }
 
         val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY
@@ -465,6 +472,7 @@ class BackupViewModel(
             }
             false
         } finally {
+            _uiState.update { it.copy(isBusy = false) }
             runCatching {
                 if (FileSystem.SYSTEM.exists(tempZipPath)) {
                     FileSystem.SYSTEM.delete(tempZipPath)

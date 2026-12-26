@@ -65,6 +65,11 @@ class TimeScheduleRepository(
     }
 
     /**
+     * 一次性获取指定作息表（供事务内直接查询，避免 Flow.first() 跨连接读取）。
+     */
+    suspend fun getTimeTableOnceById(id: String): TimeTable? = timeTableDao.getTimeTableById(id)
+
+    /**
      * 单次获取指定课表在特定日期的生效节次列表
      */
     suspend fun getEffectiveTimeSlotsOnce(

@@ -56,7 +56,7 @@ fun ScheduleGrid(
     Box(modifier.fillMaxSize()) {
         val density = LocalDensity.current
 
-        LaunchedEffect(viewState.mergedCourses) {
+        LaunchedEffect(viewState.mergedCourses, viewState.firstDayOfWeek, viewState.showWeekends) {
             val wasExpanded = state.expandedItem != null
             state.resetAllStates()
             if (wasExpanded) {
@@ -250,7 +250,7 @@ fun ScheduleGrid(
                                             }
                                         } else {
                                             Modifier.pointerInput(item) {
-                                                detectTapGestures(onTap = { state.expandedItem = null; currentActions.onHoldStateChanged(false) })
+                                                detectTapGestures(onTap = { state.resetAllStates(); currentActions.onHoldStateChanged(false) })
                                             }
                                         }
                                     )
@@ -263,7 +263,15 @@ fun ScheduleGrid(
                                     isFloating = isExpanded,
                                     modifier = if (isExpanded) {
                                         if (!item.parentBlock.isVisualDemoted) {
-                                            Modifier.pointerInput(item, state.gridWidthPx) {
+                                            Modifier.pointerInput(
+                                                item,
+                                                state.gridWidthPx,
+                                                displayDaysCount,
+                                                sectionHeightPx,
+                                                viewState.firstDayOfWeek,
+                                                maxGridSections,
+                                                is24HourMode
+                                            ) {
                                                 detectDragGestures(
                                                     onDragStart = {
                                                         state.activeMoveIntent = CourseMoveIntent(item.parentBlock, item.parentBlock.day, item.startSection, item.endSection - item.startSection)
@@ -437,7 +445,7 @@ fun ScheduleGrid(
                         .pointerInput(displayDaysCount, sectionHeightPx, viewState.firstDayOfWeek, maxGridSections, is24HourMode, state.expandedItem) {
                             detectTapGestures { offset ->
                                 if (state.expandedItem != null) {
-                                    state.expandedItem = null
+                                    state.resetAllStates()
                                     currentActions.onHoldStateChanged(false)
                                     return@detectTapGestures
                                 }

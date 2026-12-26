@@ -156,29 +156,38 @@ class TweakScheduleViewModel(
                 toCourses = toCourses,
                 semesterStartDate = semesterStartDate,
                 workdays = availableWorkdays,
-                isLoading = false
+                isLoading = if (isInitialLoad) false else it.isLoading
             )
         }
     }
 
+    private var refreshJob: kotlinx.coroutines.Job? = null
+
     // 响应 UI 层更改调课模式
     fun onTweakModeChanged(mode: CourseTableRepository.TweakMode) {
+        if (_uiState.value.isLoading) return
         _uiState.update { it.copy(tweakMode = mode) }
     }
 
     fun onCourseTableSelected(courseTable: CourseTable) {
+        if (_uiState.value.isLoading) return
         _selectedCourseTableByUser.value = courseTable
-        viewModelScope.launch { refreshUiState() }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch { refreshUiState() }
     }
 
     fun onFromDateSelected(date: LocalDate) {
+        if (_uiState.value.isLoading) return
         _fromDate.value = date
-        viewModelScope.launch { refreshUiState() }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch { refreshUiState() }
     }
 
     fun onToDateSelected(date: LocalDate) {
+        if (_uiState.value.isLoading) return
         _toDate.value = date
-        viewModelScope.launch { refreshUiState() }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch { refreshUiState() }
     }
 
     /**

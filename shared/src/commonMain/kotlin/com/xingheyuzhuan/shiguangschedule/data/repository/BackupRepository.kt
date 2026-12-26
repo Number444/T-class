@@ -260,6 +260,9 @@ class BackupRepository(
             }
 
             val payload = envelope.databasePayload
+            if (payload.courseTables.isEmpty()) {
+                return@withContext Result.failure(IllegalStateException(getString(Res.string.backup_err_empty)))
+            }
 
             database.withWriteTransaction {
                 // 清空旧数据（依外键从属倒序清理）
@@ -363,6 +366,7 @@ class BackupRepository(
             }
             styleSettingsRepository.restoreRawStyleBytes(migratedProtoBytes)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result.failure(e)
         }
     }

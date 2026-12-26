@@ -52,7 +52,7 @@ class CourseTableRepository(
      */
     private suspend fun seedDefaultData() {
         database.withWriteTransaction {
-            if (courseTableDao.getAllCourseTables().first().isNotEmpty()) {
+            if (courseTableDao.getFirstTableOnce() != null) {
                 return@withWriteTransaction
             }
 
@@ -245,8 +245,8 @@ class CourseTableRepository(
 
         database.withWriteTransaction {
             // 1. 获取来源(A)和目标(B)的数据快照
-            val sourceList = courseDao.getCoursesWithWeeksByDayAndWeek(courseTableId, fromDay, fromWeek).first()
-            val targetList = courseDao.getCoursesWithWeeksByDayAndWeek(courseTableId, toDay, toWeek).first()
+            val sourceList = courseDao.getCoursesWithWeeksByDayAndWeekOnce(courseTableId, fromDay, fromWeek)
+            val targetList = courseDao.getCoursesWithWeeksByDayAndWeekOnce(courseTableId, toDay, toWeek)
 
             when (mode) {
                 TweakMode.MERGE -> {
@@ -339,7 +339,7 @@ class CourseTableRepository(
         database.withWriteTransaction {
             weekDayPairs.forEach { (week, day) ->
                 // 查找在该课表、该周、该天下的所有课程记录
-                val coursesToDelete = getCoursesForDay(tableId, week, day).first()
+                val coursesToDelete = courseDao.getCoursesWithWeeksByDayAndWeekOnce(tableId, day, week)
 
                 if (coursesToDelete.isNotEmpty()) {
                     val ids = coursesToDelete.map { it.course.id }
@@ -350,6 +350,12 @@ class CourseTableRepository(
             }
         }
     }
+
+    /**
+     * 一次性获取指定课表（供事务内直接查询，避免 Flow.first() 跨连接读取）。
+     */
+    suspend fun getCourseTableOnceById(tableId: String): CourseTable? =
+        courseTableDao.getCourseTableById(tableId)
 
     /**
      * 获取指定课表、周次和星期下的课程，并以数据流形式返回。

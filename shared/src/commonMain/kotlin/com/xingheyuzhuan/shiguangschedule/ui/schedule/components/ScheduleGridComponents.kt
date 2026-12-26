@@ -543,6 +543,10 @@ fun BoxScope.CourseEditHandles(
     onDragCancel: () -> Unit = {}
 ) {
     val handleBoxSize = 32.dp
+    val currentOnDragStart by androidx.compose.runtime.rememberUpdatedState(onDragStart)
+    val currentOnDragging by androidx.compose.runtime.rememberUpdatedState(onDragging)
+    val currentOnDragEnd by androidx.compose.runtime.rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by androidx.compose.runtime.rememberUpdatedState(onDragCancel)
 
     Box(
         modifier = Modifier
@@ -551,12 +555,12 @@ fun BoxScope.CourseEditHandles(
             .size(handleBoxSize)
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { onDragStart(true) },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragCancel() },
+                    onDragStart = { currentOnDragStart(true) },
+                    onDragEnd = { currentOnDragEnd() },
+                    onDragCancel = { currentOnDragCancel() },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        onDragging(dragAmount.y)
+                        currentOnDragging(dragAmount.y)
                     }
                 )
             },
@@ -572,12 +576,12 @@ fun BoxScope.CourseEditHandles(
             .size(handleBoxSize)
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { onDragStart(false) },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragCancel() },
+                    onDragStart = { currentOnDragStart(false) },
+                    onDragEnd = { currentOnDragEnd() },
+                    onDragCancel = { currentOnDragCancel() },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        onDragging(dragAmount.y)
+                        currentOnDragging(dragAmount.y)
                     }
                 )
             },

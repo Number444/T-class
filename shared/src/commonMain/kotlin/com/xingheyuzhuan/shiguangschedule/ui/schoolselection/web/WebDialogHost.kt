@@ -56,53 +56,93 @@ fun WebDialogHost(
         }
     }
 
-    val popHead = {
-        if (eventQueue.isNotEmpty()) {
-            eventQueue.removeAt(0)
+    val dismissEvent: (WebUiEvent) -> Unit = { target ->
+        eventQueue.removeAll { it === target }
+    }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            val remaining = eventQueue.toList()
+            eventQueue.clear()
+            remaining.forEach { pending ->
+                when (pending) {
+                    is WebUiEvent.ShowAlert -> pending.callback(false)
+                    is WebUiEvent.ShowPrompt -> pending.onCancel()
+                    is WebUiEvent.ShowSingleSelection -> pending.callback(null)
+                    is WebUiEvent.ShowSslWarning -> pending.data.onCancel()
+                }
+            }
         }
     }
 
     when (val event = eventQueue.firstOrNull()) {
         is WebUiEvent.ShowAlert -> key(event) {
+            var settled by remember(event) { mutableStateOf(false) }
             AlertHost(event.data, onConfirm = {
-                event.callback(true)
-                popHead()
+                if (!settled) {
+                    settled = true
+                    event.callback(true)
+                    dismissEvent(event)
+                }
             }, onDismiss = {
-                event.callback(false)
-                popHead()
+                if (!settled) {
+                    settled = true
+                    event.callback(false)
+                    dismissEvent(event)
+                }
             })
         }
         is WebUiEvent.ShowPrompt -> key(event) {
+            var settled by remember(event) { mutableStateOf(false) }
             PromptHost(
                 event.data,
                 onRequestValidation = { input ->
-                    event.onRequestValidation(input) {
-                        popHead()
+                    if (!settled) {
+                        event.onRequestValidation(input) {
+                            if (!settled) {
+                                settled = true
+                                dismissEvent(event)
+                            }
+                        }
                     }
                 },
                 errorFlow = event.errorFeedbackFlow,
                 onCancel = {
-                    event.onCancel()
-                    popHead()
+                    if (!settled) {
+                        settled = true
+                        event.onCancel()
+                        dismissEvent(event)
+                    }
                 }
             )
         }
         is WebUiEvent.ShowSingleSelection -> key(event) {
+            var settled by remember(event) { mutableStateOf(false) }
             SingleSelectionHost(event.data, onResult = { index ->
-                event.callback(index)
-                popHead()
+                if (!settled) {
+                    settled = true
+                    event.callback(index)
+                    dismissEvent(event)
+                }
             })
         }
         is WebUiEvent.ShowSslWarning -> key(event) {
+            var settled by remember(event) { mutableStateOf(false) }
             SslWarningHost(
                 data = event.data,
                 onProceed = {
-                    event.data.onProceed()
-                    popHead()
+                    if (!settled) {
+                        settled = true
+                        event.data.onProceed()
+                        dismissEvent(event)
+                    }
                 },
                 onCancel = {
-                    event.data.onCancel()
-                    popHead()
+                    if (!settled) {
+                        settled = true
+                        event.data.onCancel()
+                        dismissEvent(event)
+                    }
                 }
             )
         }
@@ -151,9 +191,11 @@ private fun PromptHost(
 ) {
     var inputText by rememberSaveable { mutableStateOf(data.defaultText) }
     var errorText by rememberSaveable { mutableStateOf<String?>(null) }
+    var isValidating by remember { mutableStateOf(false) }
 
     LaunchedEffect(errorFlow) {
         errorFlow.collect { message ->
+            isValidating = false
             errorText = message
         }
     }
@@ -162,7 +204,12 @@ private fun PromptHost(
         onDismissRequest = onCancel,
         title = data.title,
         confirmText = stringResource(Res.string.action_confirm),
-        onConfirm = { onRequestValidation(inputText) },
+        onConfirm = {
+            if (!isValidating) {
+                isValidating = true
+                onRequestValidation(inputText)
+            }
+        },
         dismissText = stringResource(Res.string.action_cancel),
     ) {
         MiuixTextField(

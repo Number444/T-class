@@ -198,7 +198,7 @@ fun TweakScheduleScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { showCourseTablePicker = true }
+                                .clickable(enabled = !uiState.isLoading) { showCourseTablePicker = true }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,

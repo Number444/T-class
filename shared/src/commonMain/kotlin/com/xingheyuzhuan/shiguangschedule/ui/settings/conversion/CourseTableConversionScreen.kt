@@ -128,7 +128,16 @@ fun CourseTableConversionScreen(
                 if (success) {
                     shareFilePath = pendingShareFilePath
                 } else {
+                    val stalePath = pendingShareFilePath
                     pendingShareFilePath = null
+                    if (stalePath != null) {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            runCatching {
+                                val path = stalePath.toPath()
+                                if (FileSystem.SYSTEM.exists(path)) FileSystem.SYSTEM.delete(path)
+                            }
+                        }
+                    }
                     coroutineScope.launch { snackbarHostState.showSnackbar(snackbarFileSaveCanceled) }
                 }
             }

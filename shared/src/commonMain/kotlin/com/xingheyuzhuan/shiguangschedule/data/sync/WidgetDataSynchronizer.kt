@@ -105,23 +105,31 @@ class WidgetDataSynchronizer(
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     fun startSync() {
         // 确保防重：若已经启动过则直接返回
-        if (isStarted.value) return
-        isStarted.value = true
+        if (!isStarted.compareAndSet(false, true)) return
 
         // 1. 监听课表数据与小组件所需数据的实时变更
         upstreamTriggerFlow
             .debounce(300.milliseconds)
             .mapLatest { (appSettings, coursesWithWeeks, config) ->
-                syncMutex.withLock {
-                    if (config != null) {
-                        performSync(appSettings, config, coursesWithWeeks)
-                    } else {
-                        clearWidgetData()
+                try {
+                    syncMutex.withLock {
+                        if (config != null) {
+                            performSync(appSettings, config, coursesWithWeeks)
+                        } else {
+                            clearWidgetData()
+                        }
                     }
+                    true
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    e.printStackTrace()
+                    false
                 }
             }
-            .onEach {
-                _syncCompletedChannel.trySend(Unit)
+            .onEach { synced ->
+                if (synced) {
+                    _syncCompletedChannel.trySend(Unit)
+                }
             }
             .catch { e ->
                 if (e is CancellationException) throw e

@@ -219,6 +219,7 @@ private suspend fun realUpdateAllWidgets(context: Context) {
                     appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
                     successCount++
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     Log.e("WidgetUpdateHelper", "规格 ${providerClass.simpleName} 实例 $appWidgetId 渲染失败", e)
                 }
             }
@@ -228,6 +229,7 @@ private suspend fun realUpdateAllWidgets(context: Context) {
         }
 
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         Log.e("WidgetUpdateHelper", "更新流程异常: ${e.stackTraceToString()}")
     }
 }

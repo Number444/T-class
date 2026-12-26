@@ -159,7 +159,7 @@ class CourseConversionRepository(
             if (it.day !in 1..7) {
                 throw IllegalArgumentException("课程星期必须在 1 到 7 之间")
             }
-            if (!it.isCustomTime && it.startSection != null && it.endSection != null && it.startSection > it.endSection) {
+            if (!it.isCustomTime && (it.startSection == null || it.endSection == null || it.startSection <= 0 || it.startSection > it.endSection)) {
                 throw IllegalArgumentException("课程起止节次不合法")
             }
             validateCustomCourseTimeOrThrow(it)
@@ -234,9 +234,9 @@ class CourseConversionRepository(
         validateTimeSlotsOrThrow(timeSlots)
 
         database.withWriteTransaction {
-            val existingTimeTable = timeScheduleRepository.getTimeTableById(tableId).first()
-            val newClassDuration = defaultClassDuration ?: existingTimeTable?.defaultClassDuration ?: 45
-            val newBreakDuration = defaultBreakDuration ?: existingTimeTable?.defaultBreakDuration ?: 10
+            val existingTimeTable = timeScheduleRepository.getTimeTableOnceById(tableId)
+            val newClassDuration = (defaultClassDuration ?: existingTimeTable?.defaultClassDuration ?: 45).coerceAtLeast(1)
+            val newBreakDuration = (defaultBreakDuration ?: existingTimeTable?.defaultBreakDuration ?: 10).coerceAtLeast(0)
 
             val timeTableToSave = TimeTable(
                 id = tableId,
@@ -295,8 +295,7 @@ class CourseConversionRepository(
 
         database.withWriteTransaction {
             val comboId = Uuid.random().toString()
-            val tables = courseTableRepository.getAllCourseTables().first()
-            val currentTableName = tables.find { it.id == tableId }?.name
+            val currentTableName = courseTableRepository.getCourseTableOnceById(tableId)?.name
             val comboName = comboJson.name?.ifBlank { null } ?: currentTableName ?: "导入课表"
 
             val combo = TimeTableCombo(
@@ -372,11 +371,11 @@ class CourseConversionRepository(
             )
             appSettingsRepository.insertOrUpdateCourseConfig(updatedConfig)
 
-            val existingTimeTable = timeScheduleRepository.getTimeTableById(tableId).first()
+            val existingTimeTable = timeScheduleRepository.getTimeTableOnceById(tableId)
             if (existingTimeTable != null) {
                 val updatedTimeTable = existingTimeTable.copy(
-                    defaultClassDuration = configJsonModel.defaultClassDuration,
-                    defaultBreakDuration = configJsonModel.defaultBreakDuration
+                    defaultClassDuration = configJsonModel.defaultClassDuration.coerceAtLeast(1),
+                    defaultBreakDuration = configJsonModel.defaultBreakDuration.coerceAtLeast(0)
                 )
                 val currentSlots = timeSlotDao.getTimeSlotsOnceByTimeTableId(tableId)
                 timeScheduleRepository.saveExclusiveTimeTable(updatedTimeTable, currentSlots)

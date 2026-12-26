@@ -142,6 +142,26 @@ interface CourseDao {
         weekNumber: Int
     ): Flow<List<CourseWithWeeks>>
 
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM courses AS c
+        INNER JOIN course_weeks AS cw ON c.id = cw.courseId
+        WHERE c.courseTableId = :courseTableId
+          AND c.day = :day
+          AND cw.weekNumber = :weekNumber
+        ORDER BY 
+            CASE WHEN c.isCustomTime = 0 THEN c.startSection ELSE 99 END ASC,  
+            CASE WHEN c.isCustomTime = 1 THEN c.customStartTime ELSE '99:99' END ASC
+        """
+    )
+    @Suppress(RoomWarnings.QUERY_MISMATCH)
+    suspend fun getCoursesWithWeeksByDayAndWeekOnce(
+        courseTableId: String,
+        day: Int,
+        weekNumber: Int
+    ): List<CourseWithWeeks>
+
     /**
      * 专门用于根据课程 ID 更新 colorInt 字段。
      * 用于将旧的 ARGB 值迁移到新的索引值。

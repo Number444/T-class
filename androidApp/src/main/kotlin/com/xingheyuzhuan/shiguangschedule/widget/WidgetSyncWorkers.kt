@@ -39,6 +39,7 @@ class FullDataSyncWorker(
             widgetDataSynchronizer.syncNow()
             Result.success()
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             Log.e("WidgetSync", "FullDataSyncWorker 同步失败 (attempt=$runAttemptCount)", e)
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
